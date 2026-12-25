@@ -2,9 +2,9 @@
 
 ## Current scope
 
-NOVA AI is a local-first research platform with a responsive web application, a FastAPI backend, persistent local workspaces, and SearXNG-backed web retrieval. The current release includes the application shell, settings, conversations, saved web searches, source links, database migrations, Docker configuration, and automated tests.
+NOVA AI is a local-first research platform with a responsive web application, a FastAPI backend, persistent local workspaces, SearXNG-backed web retrieval, and configurable model routing. The current release includes the application shell, settings, conversations, saved web searches, cited answers, source links, database migrations, Docker configuration, and automated tests.
 
-External model providers, model routing, deep research, document intelligence, and native desktop/mobile packages remain separate integrations. Navigation entries for those capabilities do not imply that a service is connected.
+Deep research, document intelligence, and native desktop/mobile packages remain separate integrations. Model answers require a reachable Ollama or explicitly permitted cloud provider. Navigation entries for those capabilities do not imply that a service is connected.
 
 ## Product principles
 
@@ -25,7 +25,7 @@ External model providers, model routing, deep research, document intelligence, a
 | API | Python, FastAPI, Pydantic | Typed validation, OpenAPI documentation, and synchronous database endpoints suitable for the initial local workload |
 | Database | SQLAlchemy 2, Alembic, SQLite | Local installation with a migration path to PostgreSQL |
 | Web search | SearXNG JSON adapter | Configurable real metasearch with validated, deduplicated results |
-| Future AI | Ollama + extensible provider adapters | Local inference and automatic cloud fallback without coupling features to one vendor |
+| AI routing | Ollama + Groq/OpenRouter/Cerebras-compatible adapters | Backend-only providers, citation validation, and local fallback |
 | Native | Tauri 2 for Windows; Capacitor for Android | Planned packaging around the responsive web application |
 
 Exact direct backend versions are pinned in `backend/requirements.txt`, with complete resolved runtime and development trees in `backend/requirements.lock` and `backend/requirements-dev.lock`. Frontend versions and the complete transitive tree are locked in `apps/web/package-lock.json`.
@@ -66,10 +66,11 @@ nova-ai/
 1. The browser calls same-origin `/api/*` URLs.
 2. Next.js rewrites those requests to `API_INTERNAL_URL` on the server. The browser never needs a backend hostname or provider credential.
 3. FastAPI validates input with Pydantic and uses a request-scoped SQLAlchemy session.
-4. A normal submission creates a conversation and saves the question as a local message.
+4. A submission from a new workspace creates a conversation and saves the question as a local message; a follow-up in the active chat is saved to that conversation instead.
 5. The web-search endpoint calls the configured SearXNG `/search` endpoint with JSON output, validates and deduplicates returned HTTP/HTTPS results, and saves the query and sources.
-6. The conversation API returns saved searches with the workspace. The UI renders original-source links and the optional research panel shows the latest sources.
-7. TanStack Query caches and invalidates server data; Zustand owns transient sidebar, panel, and navigation state.
+6. The answer service builds a bounded prompt from up to eight retrieved excerpts. The router tries eligible providers in order, requires valid citation markers, and finishes with Ollama. Answers and answer errors are saved with the search.
+7. The conversation API returns saved searches with the workspace. The UI renders the answer with clickable citations, original-source links, and the optional research panel.
+8. TanStack Query caches and invalidates server data; Zustand owns transient sidebar, panel, and navigation state.
 
 For a direct backend deployment, `CORS_ORIGINS` must be an explicit JSON array of trusted origins. The default is localhost only; a wildcard is not used.
 
@@ -81,15 +82,16 @@ The migrations create:
 - `application_settings`: keyed JSON settings with validated API representations.
 - `conversations`: persistent research workspaces with pinning and timestamps.
 - `messages`: ordered conversation content with conversation/time indexes.
-- `search_queries`: saved queries associated with a conversation.
+- `search_queries`: saved queries associated with a conversation, including answer content/provider/model, token counts, and answer errors.
 - `sources`: validated result URLs, titles, domains, snippets, engines, scores, and retrieval timestamps associated with a search.
 
 The model layer can add research sessions, citations, documents, providers, token usage, and quota snapshots in later migrations without changing the API client indiscriminately.
 
 ## Security boundaries
 
-- No API keys are hardcoded or exposed to frontend code.
-- SearXNG credentials and secrets remain in backend/deployment configuration.
+- No API keys are hardcoded or exposed to frontend code or settings responses.
+- SearXNG credentials, model credentials, and secrets remain in backend/deployment configuration.
+- Cloud providers are used only after explicit workspace permission; Ollama remains the final fallback.
 - Search result URLs are restricted to HTTP/HTTPS, credentials are rejected, fragments are removed for deduplication, and duplicate URLs are discarded.
 - Provider failures return safe errors; no fallback result data is fabricated.
 - Future webpage fetching will be treated as untrusted evidence and will require SSRF-safe URL validation, redirect revalidation, timeouts, size limits, and private-network blocking.
@@ -102,9 +104,9 @@ See [security.md](security.md) for current controls and future requirements.
 
 1. Application foundation and local persistence.
 2. Ollama discovery, local chat streaming, and embeddings verification.
-3. SearXNG retrieval, saved results, and source links — current increment.
-4. Model providers, quotas, health, capability routing, and automatic Ollama fallback.
-5. Streaming model-backed answers, source panels, and follow-up questions.
+3. SearXNG retrieval, saved results, source links, and cited answers — current increment.
+4. Provider health, quotas, capability routing, and expanded fallback controls.
+5. Streaming answers, source panels, and follow-up questions.
 6. Bounded deep research and verification.
 7. Documents, multimedia, collections, bookmarks, and export.
 8. Tauri, offline PWA, and optional Android packaging.

@@ -45,7 +45,7 @@ export function TopBar({
           <button
             type="submit"
             disabled={busy}
-            aria-label="Create research workspace"
+            aria-label="Submit research query"
             className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg bg-accent text-white transition hover:brightness-110 disabled:opacity-50"
           >
             <ArrowUpRight className="h-4 w-4" />
@@ -56,7 +56,7 @@ export function TopBar({
           <span className="flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-2 text-xs text-muted">
             <Zap className="h-3.5 w-3.5 text-accent" /> Quick Search
           </span>
-          <span className="rounded-lg border border-line px-2.5 py-2 text-xs text-muted">Auto model · Phase 4</span>
+          <span className="rounded-lg border border-line px-2.5 py-2 text-xs text-muted">Auto model · Local fallback</span>
           <span className="flex items-center gap-1.5 rounded-lg px-2 text-xs text-muted">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" /> Local workspace
           </span>

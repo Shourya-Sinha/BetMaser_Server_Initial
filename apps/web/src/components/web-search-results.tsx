@@ -1,7 +1,36 @@
 "use client";
 
-import { AlertCircle, ExternalLink, Globe, Loader2, Search } from "lucide-react";
-import type { WebSearch } from "@/lib/types";
+import { AlertCircle, ExternalLink, Globe, Loader2, Search, Sparkles } from "lucide-react";
+import type { WebSearch, WebSource } from "@/lib/types";
+
+function AnswerText({ content, sources }: { content: string; sources: WebSource[] }) {
+  const parts = content.split(/(\[\d+\])/g);
+  return (
+    <>
+      {parts.map((part, index) => {
+        const match = part.match(/^\[(\d+)\]$/);
+        if (match) {
+          const source = sources[Number(match[1]) - 1];
+          if (source) {
+            return (
+              <a
+                key={`${part}-${index}`}
+                href={source.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mx-0.5 rounded-md bg-accent/15 px-1.5 py-0.5 text-xs font-semibold text-accent hover:bg-accent/25"
+                aria-label={`Open source ${match[1]}: ${source.title}`}
+              >
+                [{match[1]}]
+              </a>
+            );
+          }
+        }
+        return <span key={`${part}-${index}`}>{part}</span>;
+      })}
+    </>
+  );
+}
 
 export function WebSearchResults({
   searches,
@@ -15,7 +44,7 @@ export function WebSearchResults({
   if (searching) {
     return (
       <div className="flex items-center gap-3 rounded-2xl border border-accent/20 bg-accent-soft/30 p-4 text-sm text-accent" role="status">
-        <Loader2 className="h-4 w-4 animate-spin" /> Searching the web with SearXNG…
+        <Loader2 className="h-4 w-4 animate-spin" /> Searching the web and preparing a cited answer…
       </div>
     );
   }
@@ -33,7 +62,7 @@ export function WebSearchResults({
   if (!latest) return null;
 
   return (
-    <section className="rounded-2xl border border-line bg-surface/60 p-4 sm:p-5" aria-label="Web search results">
+    <section className="rounded-2xl border border-line bg-surface/60 p-4 sm:p-5" aria-label="Web search and answer">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-accent"><Search className="h-4 w-4" /> Web results</div>
@@ -41,6 +70,24 @@ export function WebSearchResults({
         </div>
         <span className="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted">{latest.sources.length} {latest.sources.length === 1 ? "result" : "results"}</span>
       </div>
+
+      {latest.answer ? (
+        <article className="mt-5 rounded-2xl border border-accent/25 bg-accent-soft/20 p-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2 text-sm font-semibold text-accent"><Sparkles className="h-4 w-4" /> Answer</div>
+            <span className="text-[10px] text-muted">{latest.answer.provider} · {latest.answer.model}</span>
+          </div>
+          <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-ink">
+            <AnswerText content={latest.answer.content} sources={latest.sources} />
+          </p>
+          <p className="mt-3 text-[11px] leading-5 text-muted">Generated from retrieved excerpts. Citation numbers open their original sources below.</p>
+        </article>
+      ) : latest.answer_error ? (
+        <div className="mt-5 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4" role="status">
+          <div className="flex items-center gap-2 text-sm font-medium text-amber-600 dark:text-amber-400"><AlertCircle className="h-4 w-4" /> Answer unavailable</div>
+          <p className="mt-2 text-xs leading-5 text-muted">{latest.answer_error} The real search results are still shown below.</p>
+        </div>
+      ) : null}
 
       {latest.sources.length === 0 ? (
         <p className="mt-5 rounded-xl border border-dashed border-line p-4 text-sm text-muted">The search provider returned no results for this query.</p>

@@ -21,6 +21,16 @@
 - [x] Add an optional Docker search profile and JSON-enabled SearXNG configuration.
 - [x] Test successful retrieval, persistence, deduplication, invalid responses, and provider failure.
 
+## Cited-answer and navigation increment
+
+- [x] Add backend Ollama and OpenAI-compatible provider adapters with ordered cloud routing and automatic local Ollama fallback.
+- [x] Require answers to use citation markers tied to retrieved sources; reject raw URLs and Markdown link destinations.
+- [x] Persist answers, provider/model metadata, token counts, and safe answer errors with each search.
+- [x] Render answers in the active chat with clickable citations to the original retrieved sources.
+- [x] Route follow-up questions from the main search box to the active conversation instead of creating a new workspace.
+- [x] Add hover and keyboard-focus descriptions for sidebar destinations and controls.
+- [x] Test provider fallback, citation validation, answer persistence, active-chat submission, and sidebar tooltips.
+
 ## Verification commands
 
 From the repository root on Linux/macOS:
@@ -31,7 +41,7 @@ python3 -m venv .venv
 pip install -r backend/requirements-dev.txt
 
 cd backend
-pytest
+../.venv/bin/pytest
 alembic upgrade head
 cd ../apps/web
 npm ci
@@ -45,10 +55,9 @@ On Windows PowerShell, use `py -m venv .venv`, `.venv\Scripts\Activate.ps1`, and
 
 ## Separate integrations
 
-The following are not claimed as connected by the current search increment:
+The following are not claimed as connected by the current cited-answer increment:
 
-- Model-backed answers or streaming inference
-- Cloud provider quotas or automatic fallback
+- Streaming inference and provider quota/health reporting
 - Deep research execution
 - Document uploads/extraction
 - Tauri/Android binaries or offline PWA acceptance

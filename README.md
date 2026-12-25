@@ -2,7 +2,7 @@
 
 **Search Beyond Limits.**
 
-NOVA AI is a local-first research workspace with a responsive web interface, a FastAPI backend, and persistent local storage. This repository contains the web application foundation and local workspace features.
+NOVA AI is a local-first research workspace with a responsive web interface, a FastAPI backend, persistent local storage, real SearXNG retrieval, and cited answers from configurable model providers.
 
 ## Quick start with Docker
 
@@ -38,6 +38,20 @@ The main search box now retrieves real web results through a configurable SearXN
 3. Open `http://localhost:3000` and submit a question. If the provider is unavailable, the workspace keeps the question and shows a connection error instead of fake results.
 
 For a non-Docker installation, run SearXNG separately, set the backend's `SEARXNG_BASE_URL` to its reachable URL (normally `http://127.0.0.1:8080`), and restart the backend. JSON output must be enabled in the SearXNG configuration; the supplied `infrastructure/searxng/settings.yml` enables it.
+
+## Answers and model providers
+
+Answers are generated from the retrieved search excerpts, not from invented citations. The backend router tries eligible providers in its configured order and finishes with Ollama. Every accepted answer must contain valid citation markers tied to the retrieved source list; otherwise the app preserves the search results and shows an answer-unavailable message.
+
+### Local Ollama
+
+Install and start Ollama separately, then set `OLLAMA_BASE_URL` and `OLLAMA_MODEL` in the backend environment. The Settings default-model field can override the model for a workspace; leave it as `auto` to use the backend default. No model is downloaded automatically. For the optional Docker profile, set `OLLAMA_BASE_URL=http://ollama:11434` and start `ollama` with `docker compose --profile ollama up -d ollama`; install a model into its persistent volume only after approval.
+
+### Optional cloud providers
+
+Set the relevant backend environment variables, for example `GROQ_API_KEY` and `GROQ_MODEL`, or the OpenRouter/Cerebras equivalents. Enable **Allow cloud AI usage** in Settings before those providers are eligible. Provider priority is controlled by `AI_PROVIDER_PRIORITY`. API keys are never sent to the browser or included in settings responses.
+
+If no provider is available, or a provider returns an unverified answer, NOVA AI still shows the real SearXNG results and explains that the answer is unavailable.
 
 ## Local development
 
@@ -95,12 +109,14 @@ The API documentation is available at `http://localhost:8000/api/docs` when the 
 - Research workspaces with local notes, pinning, searchable history, and confirmed deletion.
 - Health, settings, conversation, and web-search API endpoints with OpenAPI schemas.
 - Real SearXNG result retrieval with URL validation, deduplication, and saved source links.
+- Backend model routing with Ollama/cloud fallback, saved answers, and validated clickable citations.
+- Hover and keyboard-focus descriptions for every sidebar destination.
 - SQLite migrations and PostgreSQL-ready database URLs.
 - Docker Compose deployment and automated backend/frontend checks.
 
 ## Integration scope
 
-The current repository provides the application foundation, local persistence, and SearXNG-backed web retrieval. External model providers, document processing, and native desktop/mobile packages require their corresponding service integrations and platform-specific verification. Navigation entries for those capabilities do not imply that an external service is connected.
+The current repository provides the application foundation, local persistence, SearXNG-backed web retrieval, and configurable model routing. Model answers require a reachable Ollama or explicitly permitted cloud provider. Document processing, deep research, and native desktop/mobile packages require their corresponding service integrations and platform-specific verification. Navigation entries for those capabilities do not imply that an external service is connected.
 
 The responsive web application includes a web manifest. Offline PWA behavior and native packages require the corresponding packaging configuration and verification.
 

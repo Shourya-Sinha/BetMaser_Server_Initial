@@ -11,6 +11,9 @@
 - SQLite is the default local store; no cloud document upload endpoint exists.
 - SearXNG result URLs must use HTTP/HTTPS, may not contain credentials, and are deduplicated after fragment removal.
 - Search provider failures return safe messages and never substitute fabricated results.
+- Model API keys remain in backend environment variables and are never included in settings responses or browser code.
+- Cloud providers require explicit workspace permission; Ollama is the final fallback.
+- Answers are accepted only with citation markers that reference retrieved sources; invalid markers trigger fallback or an answer-unavailable state.
 - The optional SearXNG deployment requires an environment-provided secret; no secret is committed.
 
 ## Required controls for later phases

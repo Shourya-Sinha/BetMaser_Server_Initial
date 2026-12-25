@@ -48,6 +48,18 @@ services:
     expose:
       - "8080"
 
+  ollama:
+    image: docker.io/ollama/ollama:latest
+    profiles:
+      - ollama
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+    volumes:
+      - ollama_data:/root/.ollama
+    expose:
+      - "11434"
+
 volumes:
   nova_data:
   searxng_data:
+  ollama_data:

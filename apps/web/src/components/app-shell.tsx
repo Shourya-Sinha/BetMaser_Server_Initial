@@ -185,9 +185,22 @@ export function AppShell() {
       setActionError("Enter a question or research topic first.");
       return;
     }
+    if (activeSection === "search" && activeConversationId) {
+      addNoteMutation.mutate(
+        { id: activeConversationId, content: title },
+        {
+          onSuccess: () => {
+            searchMutation.mutate({ conversationId: activeConversationId, query: title });
+            setQuery("");
+          },
+        },
+      );
+      return;
+    }
     createConversationMutation.mutate(title, {
       onSuccess: (conversation) => {
         searchMutation.mutate({ conversationId: conversation.id, query: title });
+        setQuery("");
       },
     });
   }
@@ -316,7 +329,7 @@ export function AppShell() {
           onOpenMenu={() => setMobileMenuOpen(true)}
           onToggleResearchPanel={toggleResearchPanel}
           researchPanelOpen={researchPanelOpen}
-          busy={createConversationMutation.isPending || searchMutation.isPending}
+          busy={createConversationMutation.isPending || searchMutation.isPending || addNoteMutation.isPending}
         />
         <div className="flex flex-col xl:flex-row">
           <main className="min-w-0 flex-1 pb-24 lg:pb-0">

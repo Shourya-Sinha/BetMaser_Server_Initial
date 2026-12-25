@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models.conversation import Conversation
 from app.models.search import SearchQuery, Source
-from app.schemas.search import SearchQueryRead, SourceRead
+from app.schemas.search import AIAnswerRead, SearchQueryRead, SourceRead
 
 
 class SearchProviderError(Exception):
@@ -133,6 +133,21 @@ class SearXNGSearchAdapter:
 
 
 def read_search(search: SearchQuery) -> SearchQueryRead:
+    answer = None
+    if (
+        search.answer_content
+        and search.answer_provider
+        and search.answer_model
+        and search.answer_created_at
+    ):
+        answer = AIAnswerRead(
+            content=search.answer_content,
+            provider=search.answer_provider,
+            model=search.answer_model,
+            input_tokens=search.answer_input_tokens,
+            output_tokens=search.answer_output_tokens,
+            created_at=search.answer_created_at,
+        )
     return SearchQueryRead(
         id=search.id,
         query=search.query,
@@ -151,6 +166,8 @@ def read_search(search: SearchQuery) -> SearchQueryRead:
             )
             for source in search.sources
         ],
+        answer=answer,
+        answer_error=search.answer_error,
     )
 
 
@@ -160,7 +177,7 @@ def save_search(
     query: str,
     provider: str,
     results: list[dict[str, Any]],
-) -> SearchQueryRead:
+) -> SearchQuery:
     search = SearchQuery(
         conversation_id=conversation.id,
         query=query,
@@ -172,4 +189,4 @@ def save_search(
     db.add(search)
     db.commit()
     db.refresh(search)
-    return read_search(search)
+    return search

@@ -30,12 +30,23 @@ export interface WebSource {
   retrieved_at: string;
 }
 
+export interface AIAnswer {
+  content: string;
+  provider: string;
+  model: string;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  created_at: string;
+}
+
 export interface WebSearch {
   id: number;
   query: string;
   provider: string;
   created_at: string;
   sources: WebSource[];
+  answer?: AIAnswer | null;
+  answer_error?: string | null;
 }
 
 export interface ConversationSummary {

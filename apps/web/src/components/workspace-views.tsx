@@ -4,7 +4,7 @@ import { ExternalLink, FileText, Globe, LockKeyhole, Sparkles, X } from "lucide-
 import type { WebSource } from "@/lib/types";
 
 const futureFeatures: Record<string, { title: string; phase: string; description: string }> = {
-  "future:ai-search": { title: "AI Search", phase: "Web search available", description: "Use the main search box for live web results. Model-backed answer synthesis is a separate provider integration." },
+  "future:ai-search": { title: "AI Search", phase: "Available now", description: "Use the main search box to retrieve real web results and generate a cited answer when a model provider is configured." },
   "future:deep-research": { title: "Deep Research", phase: "Phase 6", description: "Bounded multi-step research plans and verifiable reports will be added here." },
   "future:discover": { title: "Discover", phase: "Phase 5", description: "A discovery feed will be populated only from real retrieved content." },
   "future:images": { title: "Images", phase: "Phase 7", description: "Image results will link to their original sources; no fake gallery will be shown." },

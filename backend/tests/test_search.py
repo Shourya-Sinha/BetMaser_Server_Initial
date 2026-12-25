@@ -4,8 +4,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.routes.search import get_search_adapter
+from app.api.routes.search import get_answer_service, get_search_adapter
 from app.main import app
+from app.services.ai_providers import AIProviderError, ModelResponse
 from app.services.search_service import SearXNGSearchAdapter, SearchProviderError
 
 
@@ -23,10 +24,22 @@ class StubAdapter:
         ]
 
 
+class StubAnswerService:
+    def generate(self, query: str, results: list[dict]):
+        return ModelResponse(
+            content="The retrieved cast information identifies the lead actor. [1]",
+            provider="stub",
+            model="test-model",
+            input_tokens=20,
+            output_tokens=12,
+        )
+
+
 def test_search_is_saved_with_conversation(client: TestClient) -> None:
     created = client.post("/api/conversations", json={"title": "Iron Man research"})
     conversation_id = created.json()["id"]
     app.dependency_overrides[get_search_adapter] = lambda: StubAdapter()
+    app.dependency_overrides[get_answer_service] = lambda: StubAnswerService()
 
     response = client.post(
         "/api/search",
@@ -37,9 +50,35 @@ def test_search_is_saved_with_conversation(client: TestClient) -> None:
     body = response.json()
     assert body["query"] == "who acts in Iron Man"
     assert body["sources"][0]["url"] == "https://example.com/iron-man"
+    assert body["answer"]["content"].endswith("[1]")
+    assert body["answer"]["provider"] == "stub"
     fetched = client.get(f"/api/conversations/{conversation_id}")
     assert fetched.status_code == 200
     assert fetched.json()["searches"][0]["sources"][0]["title"] == "Iron Man film cast"
+
+
+def test_answer_failure_preserves_real_search_results(client: TestClient) -> None:
+    class FailingAnswerService:
+        def generate(self, query: str, results: list[dict]):
+            raise AIProviderError("No AI provider is configured.")
+
+    created = client.post("/api/conversations", json={"title": "Answer fallback"})
+    conversation_id = created.json()["id"]
+    app.dependency_overrides[get_search_adapter] = lambda: StubAdapter()
+    app.dependency_overrides[get_answer_service] = lambda: FailingAnswerService()
+
+    response = client.post(
+        "/api/search",
+        json={"conversation_id": conversation_id, "query": "Iron Man"},
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["answer"] is None
+    assert body["answer_error"] == "No AI provider is configured."
+    assert body["sources"][0]["url"] == "https://example.com/iron-man"
+    saved = client.get(f"/api/conversations/{conversation_id}").json()["searches"][0]
+    assert saved["answer_error"] == "No AI provider is configured."
 
 
 def test_searxng_adapter_validates_and_deduplicates_results() -> None:

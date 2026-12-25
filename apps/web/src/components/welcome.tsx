@@ -53,7 +53,7 @@ export function Welcome({
             Search beyond <span className="text-gradient">limits.</span>
           </h1>
           <p className="mt-5 max-w-xl text-sm leading-6 text-muted sm:text-base">
-            A calm, browser-like space for your next question. Enter a question to create a workspace and retrieve real web results through your configured SearXNG provider.
+            A calm, browser-like space for your next question. Enter a question to retrieve real web results and, when a model is configured, a cited answer.
           </p>
 
           <form onSubmit={onSubmit} className="mt-8">

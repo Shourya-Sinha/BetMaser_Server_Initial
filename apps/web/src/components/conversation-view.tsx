@@ -81,7 +81,7 @@ export function ConversationView({
           <WebSearchResults searches={conversation.searches ?? []} searching={searching} error={searchError} />
 
           <div className="rounded-2xl border border-accent/20 bg-accent-soft/30 p-4 text-xs leading-5 text-muted">
-            <strong className="font-medium text-accent">Local workspace:</strong> questions and notes are saved here. Web results link to their original sources. Model-backed answers require a separate provider integration.
+            <strong className="font-medium text-accent">Local workspace:</strong> questions and notes are saved here. Answers use retrieved excerpts and verified citation markers when a model provider is configured.
           </div>
         </div>
 

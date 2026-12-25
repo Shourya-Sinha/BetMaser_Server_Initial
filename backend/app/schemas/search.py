@@ -16,12 +16,23 @@ class SourceRead(BaseModel):
     retrieved_at: datetime
 
 
+class AIAnswerRead(BaseModel):
+    content: str
+    provider: str
+    model: str
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    created_at: datetime
+
+
 class SearchQueryRead(BaseModel):
     id: int
     query: str
     provider: str
     created_at: datetime
     sources: list[SourceRead] = Field(default_factory=list)
+    answer: AIAnswerRead | None = None
+    answer_error: str | None = None
 
 
 class SearchRequest(BaseModel):

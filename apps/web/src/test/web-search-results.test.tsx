@@ -33,6 +33,32 @@ describe("WebSearchResults", () => {
     expect(screen.getByText("A retrieved source snippet.")).toBeInTheDocument();
   });
 
+  it("renders an answer with clickable citations to retrieved sources", () => {
+    render(
+      <WebSearchResults
+        searches={[
+          {
+            ...search,
+            answer: {
+              content: "The lead actor is identified in the retrieved cast source. [1]",
+              provider: "ollama",
+              model: "test-model",
+              input_tokens: 10,
+              output_tokens: 8,
+              created_at: "2026-12-25T00:00:00Z",
+            },
+          },
+        ]}
+        searching={false}
+        error={null}
+      />,
+    );
+
+    const citation = screen.getByRole("link", { name: /Open source 1/ });
+    expect(citation).toHaveAttribute("href", "https://example.com/iron-man-cast");
+    expect(screen.getByText(/The lead actor is identified/)).toBeInTheDocument();
+  });
+
   it("explains provider failures without showing fabricated results", () => {
     render(<WebSearchResults searches={[]} searching={false} error="Provider unavailable" />);
 

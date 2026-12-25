@@ -24,6 +24,23 @@ class Settings(BaseSettings):
     log_level: str = "info"
     searxng_base_url: str = "http://127.0.0.1:8080"
     search_timeout_seconds: float = 10.0
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "qwen3.5:4b"
+    ollama_timeout_seconds: float = 120.0
+    ai_provider_priority: str = "groq,openrouter,cerebras,ollama"
+    groq_api_key: str = ""
+    groq_model: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    openrouter_api_key: str = ""
+    openrouter_model: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    cerebras_api_key: str = ""
+    cerebras_model: str = ""
+    cerebras_base_url: str = "https://api.cerebras.ai/v1"
+
+    @property
+    def ai_provider_priority_list(self) -> list[str]:
+        return [name.strip() for name in self.ai_provider_priority.split(",") if name.strip()]
 
     @property
     def cors_origin_list(self) -> list[str]:
