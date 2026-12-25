@@ -57,7 +57,7 @@ If no provider is available, or a provider returns an unverified answer, NOVA AI
 
 ### In-app source reader
 
-Selecting a result card or citation opens readable page text inside NOVA AI instead of requiring another browser. The backend fetches only saved HTTP/HTTPS sources, blocks private-network addresses and unsafe redirects, limits response size, and removes scripts and embedded content. Some websites block automated reading; in that case NOVA AI shows a safe error and an optional original-site link.
+Selecting a result card or citation opens readable page text inside NOVA AI instead of requiring another browser. The backend fetches only saved HTTP/HTTPS sources, blocks private-network addresses and unsafe redirects, limits response size, and removes scripts and embedded content. Some websites block automated reading; in that case NOVA AI shows a safe error and an in-app retry action instead of opening an external browser.
 
 ## Local development
 

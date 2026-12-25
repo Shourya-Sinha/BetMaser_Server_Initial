@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, ExternalLink, Loader2, X } from "lucide-react";
+import { AlertCircle, BookOpen, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/lib/api";
@@ -118,15 +118,15 @@ export function SourceReader({
         </div>
 
         <footer className="flex flex-col gap-3 border-t border-line p-4 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>Readable text is shown inside NOVA AI.</span>
-          <a
-            href={source.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 font-medium text-accent hover:underline"
+          <span>Readable text stays inside NOVA AI.</span>
+          <button
+            type="button"
+            onClick={() => setAttempt((value) => value + 1)}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 font-medium text-accent hover:underline disabled:opacity-50"
           >
-            Original website (optional) <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+            <BookOpen className="h-3.5 w-3.5" /> Open in NOVA AI reader
+          </button>
         </footer>
       </div>
     </div>,

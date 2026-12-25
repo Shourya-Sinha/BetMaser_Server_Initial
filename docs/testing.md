@@ -37,7 +37,7 @@ For a file-backed migration check, upgrade, downgrade, and upgrade again against
 1. Start SearXNG with JSON output enabled and configure `SEARXNG_BASE_URL`.
 2. Submit a question from the main search box.
 3. Confirm that the workspace saves the question and displays only results returned by SearXNG.
-4. Select a result and confirm that readable source text opens inside NOVA AI; use the optional original-site link only when a site blocks automated reading.
+4. Select a result and confirm that readable source text opens inside NOVA AI; if a site blocks automated reading, use the in-app retry action instead of an external browser.
 5. Reopen the workspace and confirm that its saved search and sources are present.
 6. Configure Ollama or an explicitly permitted cloud provider and confirm that a cited answer appears in the workspace.
 7. Stop SearXNG and confirm that the app shows a connection error without adding fabricated results.
