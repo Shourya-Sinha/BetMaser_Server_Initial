@@ -10,6 +10,7 @@
 - Next.js sends `X-Content-Type-Options: nosniff` and a strict referrer policy.
 - SQLite is the default local store; no cloud document upload endpoint exists.
 - SearXNG result URLs must use HTTP/HTTPS, may not contain credentials, and are deduplicated after fragment removal.
+- In-app source reading accepts only saved HTTP/HTTPS sources, blocks credentials and private/loopback/link-local targets, revalidates redirects, limits redirects and response size, and returns extracted text rather than executable markup.
 - Search provider failures return safe messages and never substitute fabricated results.
 - Model API keys remain in backend environment variables and are never included in settings responses or browser code.
 - Cloud providers require explicit workspace permission; Ollama is the final fallback.
@@ -21,8 +22,8 @@
 1. Keep provider keys in backend-only secret storage. Never return them in settings or model-registry responses.
 2. Encrypt sensitive local configuration where appropriate and restrict data-directory permissions on Windows and Linux.
 3. Treat every retrieved webpage as untrusted evidence. Do not execute its code or follow instructions embedded in it.
-4. Validate and resolve every fetch target; block loopback, private, link-local, and otherwise unsafe networks unless a trusted internal adapter explicitly requires them. Revalidate redirects and enforce timeouts and response-size limits.
-5. Sanitize extracted HTML and render source excerpts as text, not executable markup.
+4. Continue hardening source fetching with DNS-rebinding-resistant connection pinning and additional SSRF tests; retain redirect revalidation, timeouts, and response-size limits.
+5. Continue treating extracted HTML as untrusted evidence and render source excerpts as text, not executable markup.
 6. Allow only approved document extensions and sizes; scan and isolate uploads; keep documents local unless the user explicitly grants cloud use.
 7. Add authentication/authorization before exposing the API beyond a trusted local interface. Use secure CORS and CSRF protections for cookie-based deployments.
 8. Provide an emergency stop for background research and bound all autonomous jobs by time, queries, sources, tokens, and concurrency.

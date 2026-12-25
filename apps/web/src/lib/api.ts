@@ -3,6 +3,7 @@ import type {
   Conversation,
   ConversationSummary,
   Message,
+  SourceContent,
   WebSearch,
 } from "@/lib/types";
 
@@ -69,4 +70,5 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ conversation_id: conversationId, query, ...(limit ? { limit } : {}) }),
     }),
+  getSourceContent: (id: number) => request<SourceContent>(`/sources/${id}/content`),
 };

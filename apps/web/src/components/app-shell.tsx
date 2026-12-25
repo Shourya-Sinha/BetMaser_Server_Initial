@@ -9,9 +9,9 @@ import {
   Search,
   Settings,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
-import type { AppSettings, ConversationSummary } from "@/lib/types";
+import type { AppSettings, ConversationSummary, WebSource } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/stores/ui-store";
 import { ConversationView } from "@/components/conversation-view";
@@ -20,6 +20,7 @@ import { Sidebar } from "@/components/sidebar";
 import { SettingsView } from "@/components/settings-view";
 import { TopBar } from "@/components/top-bar";
 import { ResearchPanel, FutureView } from "@/components/workspace-views";
+import { SourceReader } from "@/components/source-reader";
 import { Welcome } from "@/components/welcome";
 
 function errorMessage(error: unknown) {
@@ -66,6 +67,8 @@ export function AppShell() {
 
   const [query, setQuery] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
+  const [selectedSource, setSelectedSource] = useState<WebSource | null>(null);
+  const closeSourceReader = useCallback(() => setSelectedSource(null), []);
 
   const settingsQuery = useQuery({ queryKey: ["settings"], queryFn: api.getSettings });
   const conversationsQuery = useQuery({ queryKey: ["conversations"], queryFn: api.listConversations });
@@ -289,6 +292,7 @@ export function AppShell() {
             busy={addNoteMutation.isPending}
             searching={searchMutation.isPending && searchMutation.variables?.conversationId === activeConversation.id}
             searchError={searchMutation.isError && searchMutation.variables?.conversationId === activeConversation.id ? actionError : null}
+            onOpenSource={setSelectedSource}
           />
         );
       }
@@ -343,6 +347,7 @@ export function AppShell() {
             onClose={toggleResearchPanel}
             title={activeConversation?.title}
             sources={activeConversation?.searches?.at(-1)?.sources ?? []}
+            onOpenSource={setSelectedSource}
           />
         </div>
       </div>
@@ -353,6 +358,7 @@ export function AppShell() {
         <button type="button" onClick={() => createConversationMutation.mutate(undefined)} disabled={createConversationMutation.isPending} className="flex flex-col items-center gap-1 rounded-xl bg-accent px-4 py-2 text-[10px] text-white disabled:opacity-50"><Plus className="h-4 w-4" />New</button>
         <button type="button" onClick={() => handleNavigate("settings")} className={cn("flex flex-col items-center gap-1 rounded-xl px-4 py-2 text-[10px]", activeSection === "settings" ? "bg-accent-soft text-accent" : "text-muted")}><Settings className="h-4 w-4" />Settings</button>
       </nav>
+      <SourceReader source={selectedSource} onClose={closeSourceReader} />
     </div>
   );
 }

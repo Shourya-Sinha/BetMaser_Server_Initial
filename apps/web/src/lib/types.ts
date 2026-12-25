@@ -30,6 +30,15 @@ export interface WebSource {
   retrieved_at: string;
 }
 
+export interface SourceContent {
+  id: number;
+  url: string;
+  title: string;
+  domain: string;
+  content: string;
+  truncated: boolean;
+}
+
 export interface AIAnswer {
   content: string;
   provider: string;

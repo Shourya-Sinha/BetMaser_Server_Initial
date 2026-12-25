@@ -61,6 +61,13 @@ def test_router_reports_safe_error_when_all_providers_fail() -> None:
         router.generate([], 1)
 
 
+def test_router_reports_safe_provider_details() -> None:
+    router = ModelRouter([StubProvider("ollama", error=ProviderError("Ollama is unavailable."))])
+    with pytest.raises(AIProviderError) as exc_info:
+        router.generate([], 1)
+    assert "Ollama is unavailable" in str(exc_info.value)
+
+
 def test_citation_validation_requires_retrieved_sources() -> None:
     with pytest.raises(CitationError):
         validate_citations("Answer without references", 1)

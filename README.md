@@ -37,6 +37,8 @@ The main search box now retrieves real web results through a configurable SearXN
 
 3. Open `http://localhost:3000` and submit a question. If the provider is unavailable, the workspace keeps the question and shows a connection error instead of fake results.
 
+The supplied profile is local-only and disables SearXNG's limiter because it does not include Valkey. Do not expose this profile publicly without adding Valkey and enabling the limiter again. Individual search engines can fail without preventing other engines from returning results.
+
 For a non-Docker installation, run SearXNG separately, set the backend's `SEARXNG_BASE_URL` to its reachable URL (normally `http://127.0.0.1:8080`), and restart the backend. JSON output must be enabled in the SearXNG configuration; the supplied `infrastructure/searxng/settings.yml` enables it.
 
 ## Answers and model providers
@@ -45,13 +47,17 @@ Answers are generated from the retrieved search excerpts, not from invented cita
 
 ### Local Ollama
 
-Install and start Ollama separately, then set `OLLAMA_BASE_URL` and `OLLAMA_MODEL` in the backend environment. The Settings default-model field can override the model for a workspace; leave it as `auto` to use the backend default. No model is downloaded automatically. For the optional Docker profile, set `OLLAMA_BASE_URL=http://ollama:11434` and start `ollama` with `docker compose --profile ollama up -d ollama`; install a model into its persistent volume only after approval.
+Install and start Ollama separately, then set `OLLAMA_BASE_URL` and `OLLAMA_MODEL` in the backend environment. The Settings default-model field can override the model for a workspace; leave it as `auto` to use the backend default. No model is downloaded automatically. For the optional Docker profile, set `OLLAMA_BASE_URL=http://ollama:11434` and start `ollama` with `docker compose --profile ollama up -d ollama`; install a model into its persistent volume only after approval. If Ollama runs on the Windows host while NOVA AI runs in Docker, use `OLLAMA_BASE_URL=http://host.docker.internal:11434` with Docker Desktop (or another reachable host address), and restart the backend after changing `.env`.
 
 ### Optional cloud providers
 
-Set the relevant backend environment variables, for example `GROQ_API_KEY` and `GROQ_MODEL`, or the OpenRouter/Cerebras equivalents. Enable **Allow cloud AI usage** in Settings before those providers are eligible. Provider priority is controlled by `AI_PROVIDER_PRIORITY`. API keys are never sent to the browser or included in settings responses.
+Set the relevant backend environment variables, for example `GROQ_API_KEY` and `GROQ_MODEL`, or the OpenRouter/Cerebras equivalents. An API key alone is not enough: the corresponding model name is required, and **Allow cloud AI usage** must be enabled in Settings before those providers are eligible. Provider priority is controlled by `AI_PROVIDER_PRIORITY`. API keys are never sent to the browser or included in settings responses. Restart the backend after changing `.env` so it reloads provider configuration.
 
 If no provider is available, or a provider returns an unverified answer, NOVA AI still shows the real SearXNG results and explains that the answer is unavailable.
+
+### In-app source reader
+
+Selecting a result card or citation opens readable page text inside NOVA AI instead of requiring another browser. The backend fetches only saved HTTP/HTTPS sources, blocks private-network addresses and unsafe redirects, limits response size, and removes scripts and embedded content. Some websites block automated reading; in that case NOVA AI shows a safe error and an optional original-site link.
 
 ## Local development
 

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowLeft, FileText, Pin, PinOff, Send, Trash2 } from "lucide-react";
-import type { Conversation } from "@/lib/types";
+import type { Conversation, WebSource } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { WebSearchResults } from "@/components/web-search-results";
 
@@ -15,6 +15,7 @@ export function ConversationView({
   busy,
   searching,
   searchError,
+  onOpenSource,
 }: {
   conversation: Conversation;
   onBack: () => void;
@@ -24,6 +25,7 @@ export function ConversationView({
   busy: boolean;
   searching: boolean;
   searchError: string | null;
+  onOpenSource: (source: WebSource) => void;
 }) {
   const [note, setNote] = useState("");
 
@@ -78,7 +80,7 @@ export function ConversationView({
             ))
           )}
 
-          <WebSearchResults searches={conversation.searches ?? []} searching={searching} error={searchError} />
+          <WebSearchResults searches={conversation.searches ?? []} searching={searching} error={searchError} onOpenSource={onOpenSource} />
 
           <div className="rounded-2xl border border-accent/20 bg-accent-soft/30 p-4 text-xs leading-5 text-muted">
             <strong className="font-medium text-accent">Local workspace:</strong> questions and notes are saved here. Answers use retrieved excerpts and verified citation markers when a model provider is configured.
