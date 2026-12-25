@@ -196,6 +196,7 @@ class ModelRouter:
         self, messages: list[dict[str, str]], source_count: int
     ) -> ModelResponse:
         last_error: Exception | None = None
+        error_messages: list[str] = []
         for provider in self.providers:
             try:
                 response = provider.generate(messages)
@@ -203,7 +204,12 @@ class ModelRouter:
                 return response
             except (ProviderError, CitationError) as exc:
                 last_error = exc
+                message = str(exc)
+                if message and message not in error_messages:
+                    error_messages.append(message)
                 continue
+        details = f" Provider errors: {'; '.join(error_messages)}" if error_messages else ""
         raise AIProviderError(
             "No AI provider could generate a cited answer. Configure Ollama or enable a cloud provider in Settings."
+            + details
         ) from last_error

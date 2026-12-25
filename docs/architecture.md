@@ -2,7 +2,7 @@
 
 ## Current scope
 
-NOVA AI is a local-first research platform with a responsive web application, a FastAPI backend, persistent local workspaces, SearXNG-backed web retrieval, and configurable model routing. The current release includes the application shell, settings, conversations, saved web searches, cited answers, source links, database migrations, Docker configuration, and automated tests.
+NOVA AI is a local-first research platform with a responsive web application, a FastAPI backend, persistent local workspaces, SearXNG-backed web retrieval, configurable model routing, and an in-app readable-source viewer. The current release includes the application shell, settings, conversations, saved web searches, cited answers, source links, database migrations, Docker configuration, and automated tests.
 
 Deep research, document intelligence, and native desktop/mobile packages remain separate integrations. Model answers require a reachable Ollama or explicitly permitted cloud provider. Navigation entries for those capabilities do not imply that a service is connected.
 
@@ -69,7 +69,7 @@ nova-ai/
 4. A submission from a new workspace creates a conversation and saves the question as a local message; a follow-up in the active chat is saved to that conversation instead.
 5. The web-search endpoint calls the configured SearXNG `/search` endpoint with JSON output, validates and deduplicates returned HTTP/HTTPS results, and saves the query and sources.
 6. The answer service builds a bounded prompt from up to eight retrieved excerpts. The router tries eligible providers in order, requires valid citation markers, and finishes with Ollama. Answers and answer errors are saved with the search.
-7. The conversation API returns saved searches with the workspace. The UI renders the answer with clickable citations, original-source links, and the optional research panel.
+7. The conversation API returns saved searches with the workspace. The UI renders the answer with citations that open an in-app reader; the reader fetches readable text through a size-limited source endpoint with private-network checks.
 8. TanStack Query caches and invalidates server data; Zustand owns transient sidebar, panel, and navigation state.
 
 For a direct backend deployment, `CORS_ORIGINS` must be an explicit JSON array of trusted origins. The default is localhost only; a wildcard is not used.
@@ -94,7 +94,7 @@ The model layer can add research sessions, citations, documents, providers, toke
 - Cloud providers are used only after explicit workspace permission; Ollama remains the final fallback.
 - Search result URLs are restricted to HTTP/HTTPS, credentials are rejected, fragments are removed for deduplication, and duplicate URLs are discarded.
 - Provider failures return safe errors; no fallback result data is fabricated.
-- Future webpage fetching will be treated as untrusted evidence and will require SSRF-safe URL validation, redirect revalidation, timeouts, size limits, and private-network blocking.
+- In-app webpage reading treats retrieved content as untrusted text: it validates and resolves fetch targets, blocks private networks, revalidates redirects, enforces timeouts and response-size limits, and never renders raw page markup.
 - File uploads will have allowlisted types, size limits, local storage, and explicit cloud-permission checks.
 - Destructive operations require confirmation in the UI.
 

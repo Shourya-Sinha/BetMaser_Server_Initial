@@ -48,4 +48,16 @@ describe("API client", () => {
 
     await expect(api.updateSettings({ theme: "light" })).rejects.toThrow("Invalid settings");
   });
+
+  it("loads a saved source for the in-app reader", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 7, content: "Readable source text." }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.getSourceContent(7);
+    expect(fetchMock).toHaveBeenCalledWith("/api/sources/7/content", expect.objectContaining({ headers: {} }));
+  });
 });

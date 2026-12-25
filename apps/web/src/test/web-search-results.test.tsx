@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { WebSearchResults } from "@/components/web-search-results";
 import type { WebSearch } from "@/lib/types";
 
@@ -23,17 +23,20 @@ const search: WebSearch = {
 };
 
 describe("WebSearchResults", () => {
-  it("renders the retrieved source as a safe external link", () => {
-    render(<WebSearchResults searches={[search]} searching={false} error={null} />);
+  it("opens a retrieved source in the app instead of a new browser tab", () => {
+    const onOpenSource = vi.fn();
+    render(<WebSearchResults searches={[search]} searching={false} error={null} onOpenSource={onOpenSource} />);
 
-    const link = screen.getByRole("link", { name: /Iron Man film cast/ });
-    expect(link).toHaveAttribute("href", "https://example.com/iron-man-cast");
-    expect(link).toHaveAttribute("target", "_blank");
-    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    const resultButton = screen.getByRole("button", { name: /Iron Man film cast/ });
+    expect(resultButton).not.toHaveAttribute("target", "_blank");
     expect(screen.getByText("A retrieved source snippet.")).toBeInTheDocument();
+
+    fireEvent.click(resultButton);
+    expect(onOpenSource).toHaveBeenCalledWith(search.sources[0]);
   });
 
-  it("renders an answer with clickable citations to retrieved sources", () => {
+  it("opens answer citations in the app reader", () => {
+    const onOpenSource = vi.fn();
     render(
       <WebSearchResults
         searches={[
@@ -51,18 +54,20 @@ describe("WebSearchResults", () => {
         ]}
         searching={false}
         error={null}
+        onOpenSource={onOpenSource}
       />,
     );
 
-    const citation = screen.getByRole("link", { name: /Open source 1/ });
-    expect(citation).toHaveAttribute("href", "https://example.com/iron-man-cast");
+    const citation = screen.getByRole("button", { name: /Read source 1 in NOVA AI/ });
+    fireEvent.click(citation);
+    expect(onOpenSource).toHaveBeenCalledWith(search.sources[0]);
     expect(screen.getByText(/The lead actor is identified/)).toBeInTheDocument();
   });
 
   it("explains provider failures without showing fabricated results", () => {
-    render(<WebSearchResults searches={[]} searching={false} error="Provider unavailable" />);
+    render(<WebSearchResults searches={[]} searching={false} error="Provider unavailable" onOpenSource={vi.fn()} />);
 
     expect(screen.getByRole("alert")).toHaveTextContent("Provider unavailable");
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

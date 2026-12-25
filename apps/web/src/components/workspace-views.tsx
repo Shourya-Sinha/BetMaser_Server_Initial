@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, FileText, Globe, LockKeyhole, Sparkles, X } from "lucide-react";
+import { BookOpen, FileText, Globe, LockKeyhole, Sparkles, X } from "lucide-react";
 import type { WebSource } from "@/lib/types";
 
 const futureFeatures: Record<string, { title: string; phase: string; description: string }> = {
@@ -35,11 +35,13 @@ export function ResearchPanel({
   onClose,
   title,
   sources = [],
+  onOpenSource,
 }: {
   open: boolean;
   onClose: () => void;
   title?: string;
   sources?: WebSource[];
+  onOpenSource: (source: WebSource) => void;
 }) {
   if (!open) return null;
   return (
@@ -54,10 +56,10 @@ export function ResearchPanel({
             <div className="flex items-center gap-2 text-sm font-semibold text-ink"><Globe className="h-4 w-4 text-accent" /> Sources discovered <span className="text-xs font-normal text-muted">({sources.length})</span></div>
             <div className="mt-4 space-y-2">
               {sources.slice(0, 6).map((source) => (
-                <a key={source.id} href={source.url} target="_blank" rel="noopener noreferrer" className="group flex items-start gap-2 rounded-xl border border-line p-3 text-xs text-ink transition hover:border-accent/40 hover:bg-accent-soft/30">
+                <button key={source.id} type="button" onClick={() => onOpenSource(source)} className="group flex w-full items-start gap-2 rounded-xl border border-line p-3 text-left text-xs text-ink transition hover:border-accent/40 hover:bg-accent-soft/30">
                   <span className="min-w-0 flex-1"><span className="line-clamp-2 font-medium group-hover:text-accent">{source.title}</span><span className="mt-1 block text-[10px] text-muted">{source.domain}</span></span>
-                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted" />
-                </a>
+                  <BookOpen className="h-3.5 w-3.5 shrink-0 text-muted" />
+                </button>
               ))}
             </div>
           </div>

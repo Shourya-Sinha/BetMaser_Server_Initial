@@ -16,6 +16,15 @@ class SourceRead(BaseModel):
     retrieved_at: datetime
 
 
+class SourceContentRead(BaseModel):
+    id: int
+    url: str
+    title: str
+    domain: str
+    content: str
+    truncated: bool = False
+
+
 class AIAnswerRead(BaseModel):
     content: str
     provider: str

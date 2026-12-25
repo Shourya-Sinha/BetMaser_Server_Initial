@@ -9,7 +9,7 @@ cd backend
 ../.venv/bin/pytest
 ```
 
-The suite covers health checks, settings defaults and validation, conversation lifecycle, messages, pinning, deletion, web-search persistence, result validation/deduplication, provider adapters, router fallback, citation validation, saved answers, invalid provider responses, and safe provider failure.
+The suite covers health checks, settings defaults and validation, conversation lifecycle, messages, pinning, deletion, web-search persistence, result validation/deduplication, provider adapters, router fallback, citation validation, saved answers, safe source reading and SSRF redirect checks, invalid provider responses, and safe provider failure.
 
 ### Frontend
 
@@ -21,7 +21,7 @@ npm run lint
 npm run build
 ```
 
-The suite covers UI-state transitions, same-origin API/error behavior, search request payloads, active-chat submission routing, safe external source links, clickable answer citations, and sidebar tooltip behavior. The production build also runs Next.js type and lint checks.
+The suite covers UI-state transitions, same-origin API/error behavior, search request payloads, active-chat submission routing, in-app source reader loading and errors, clickable answer citations, and sidebar tooltip behavior. The production build also runs Next.js type and lint checks.
 
 ### Migration smoke test
 
@@ -37,7 +37,7 @@ For a file-backed migration check, upgrade, downgrade, and upgrade again against
 1. Start SearXNG with JSON output enabled and configure `SEARXNG_BASE_URL`.
 2. Submit a question from the main search box.
 3. Confirm that the workspace saves the question and displays only results returned by SearXNG.
-4. Open a result and confirm that it reaches the original HTTP/HTTPS page.
+4. Select a result and confirm that readable source text opens inside NOVA AI; use the optional original-site link only when a site blocks automated reading.
 5. Reopen the workspace and confirm that its saved search and sources are present.
 6. Configure Ollama or an explicitly permitted cloud provider and confirm that a cited answer appears in the workspace.
 7. Stop SearXNG and confirm that the app shows a connection error without adding fabricated results.

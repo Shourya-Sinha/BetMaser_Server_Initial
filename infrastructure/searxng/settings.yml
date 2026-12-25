@@ -9,7 +9,8 @@ search:
 server:
   bind_address: "0.0.0.0"
   port: 8080
-  limiter: true
+  # Local-only profile. Add Valkey before enabling limiting for public use.
+  limiter: false
   public_instance: false
   method: "GET"
   # SEARXNG_SECRET must be supplied by the deployment environment.
