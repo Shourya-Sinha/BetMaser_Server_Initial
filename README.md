@@ -1,117 +1,121 @@
-# 🎮 BetMaster - Ultimate Sports Betting & Fantasy Gaming Platform
+# NOVA AI
 
-<div align="center">
+**Search Beyond Limits.**
 
-![BetMaster Banner](https://img.shields.io/badge/BetMaster-Play%20%7C%20Predict%20%7C%20Win-4CAF50?style=for-the-badge&logo=gamepad&logoColor=white)
+NOVA AI is a local-first research workspace with a responsive web interface, a FastAPI backend, and persistent local storage. This repository contains the web application foundation and local workspace features.
 
-[![React Native](https://img.shields.io/badge/React_Native-0.74-61DAFB?style=flat-square&logo=react)](https://reactnative.dev/)
-[![Node.js](https://img.shields.io/badge/Node.js-20.x-339933?style=flat-square&logo=node.js)](https://nodejs.org/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-7.x-47A248?style=flat-square&logo=mongodb)](https://www.mongodb.com/)
-[![Socket.io](https://img.shields.io/badge/Socket.io-4.x-010101?style=flat-square&logo=socket.io)](https://socket.io/)
-[![License](https://img.shields.io/badge/License-ISC-blue.svg?style=flat-square)](LICENSE)
+## Quick start with Docker
 
-</div>
+1. Copy the configuration template:
 
----
+   ```bash
+   cp .env.example .env
+   ```
 
-## 📸 App Preview
+2. Start the backend and web application:
 
-<div align="center">
+   ```bash
+   docker compose up --build
+   ```
 
-| Dashboard | Games | Live Betting | Wallet |
-|:---:|:---:|:---:|:---:|
-| 🏠 Modern UI | 🏏 Live Cricket | 💰 Place Bets | 💳 Payments |
+3. Open `http://localhost:3000`. The Next.js server proxies `/api` requests to the backend, so provider credentials and backend connection details are not required in browser code.
 
-</div>
+SQLite data is stored in the `nova_data` Docker volume. To stop the application, run `docker compose down`; the named volume is retained.
 
----
+## Local development
 
-## 🚀 Features
-
-### 🎯 Core Features
-- ✅ **Multi-Sport Betting** - Cricket, Football, Teen Patti, Ludo, Poker & Rummy
-- ✅ **Live Match Data** - Real-time cricket scores via CricAPI
-- ✅ **Fantasy Team Creation** - Dream11-style team building
-- ✅ **Secure Wallet** - Deposit, withdraw, transaction history
-- ✅ **KYC Verification** - Identity verification system
-- ✅ **Real-time Updates** - Socket.io live score broadcasting
-- ✅ **Multi-language** - English, Hindi, Chinese support
-
-### 🎨 UI/UX
-- ✅ **Modern Animated Design** - Glassmorphism, gradients, floating orbs
-- ✅ **3D Backgrounds** - Interactive sports-themed animations
-- ✅ **Dark Theme** - Eye-friendly dark color scheme
-- ✅ **Pull-to-Refresh** - Smooth refresh animations
-- ✅ **Skeleton Loading** - Beautiful loading states
-- ✅ **Haptic Feedback** - Tactile responses
-
-### 🔐 Security
-- ✅ **JWT Authentication** - Access & refresh token system
-- ✅ **Argon2 Password Hashing** - Military-grade encryption
-- ✅ **Rate Limiting** - API protection
-- ✅ **Input Sanitization** - NoSQL injection prevention
-- ✅ **Session Management** - Multi-device support
-
----
-
-## 🛠️ Tech Stack
-
-### Frontend (Mobile App)
-| Technology | Purpose |
-|------------|---------|
-| React Native 0.74 | Cross-platform mobile framework |
-| TypeScript | Type-safe development |
-| NativeWind (Tailwind) | Utility-first styling |
-| React Navigation 7 | Screen navigation |
-| Zustand | State management |
-| Socket.io Client | Real-time communication |
-| Axios | HTTP client |
-| React Native Vector Icons | Icon library |
-| Framer Motion | Animations |
-
-### Backend (API Server)
-| Technology | Purpose |
-|------------|---------|
-| Node.js 20 | JavaScript runtime |
-| Express.js | Web framework |
-| MongoDB 7 | NoSQL database |
-| Mongoose | ODM for MongoDB |
-| Socket.io | WebSocket server |
-| JWT | Authentication |
-| Redis | Caching & sessions |
-| Argon2 | Password hashing |
-
----
-
-## 📦 Installation
-
-### Prerequisites
-- Node.js 18+
-- MongoDB 7+
-- Redis (optional)
-- Android Studio / Xcode
-
-### Quick Start
+### Linux / macOS
 
 ```bash
-# Clone the repository
-git clone https://github.com/yourusername/betmaster.git
-cd betmaster
-
-# Install backend dependencies
-cd server
-npm install
-
-# Configure environment
 cp .env.example .env
-# Edit .env with your settings
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r backend/requirements-dev.txt
 
-# Start backend server
+cd backend
+alembic upgrade head
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+In a second terminal:
+
+```bash
+cd apps/web
+npm ci
 npm run dev
+```
 
-# In another terminal, install frontend dependencies
-cd ../BettingApp
-npm install
+Open `http://localhost:3000`. The web process uses `API_INTERNAL_URL=http://127.0.0.1:8000` by default; change that server-side setting if your API runs elsewhere.
 
-# Start React Native
+### Windows PowerShell
+
+```powershell
+copy .env.example .env
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r backend\requirements-dev.txt
+
+cd backend
+alembic upgrade head
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+In a second PowerShell window:
+
+```powershell
+cd apps\web
+npm ci
 npm run dev
+```
+
+The API documentation is available at `http://localhost:8000/api/docs` when the backend is running directly.
+
+## Included features
+
+- Dark-first and light themes, including system preference.
+- Collapsible desktop navigation and touch-friendly mobile navigation.
+- Persistent local settings and privacy preferences.
+- Research workspaces with local notes, pinning, searchable history, and confirmed deletion.
+- Health, settings, and conversation API endpoints with OpenAPI schemas.
+- SQLite migrations and PostgreSQL-ready database URLs.
+- Docker Compose deployment and automated backend/frontend checks.
+
+## Integration scope
+
+The current repository provides the application foundation and local persistence. Live web retrieval, external model providers, document processing, and native desktop/mobile packages require their corresponding service integrations and platform-specific verification. Navigation entries for those capabilities do not imply that an external service is connected.
+
+The responsive web application includes a web manifest. Offline PWA behavior and native packages require the corresponding packaging configuration and verification.
+
+## Project structure
+
+```text
+apps/web/          Next.js application and frontend tests
+apps/desktop/      Desktop packaging notes
+apps/mobile/       Mobile packaging notes
+backend/app/       FastAPI routes, models, schemas, and services
+backend/alembic/   Database migrations
+infrastructure/    Container and service configuration
+docs/              Architecture, security, and testing documentation
+```
+
+## Testing
+
+```bash
+cd backend
+../.venv/bin/pytest
+
+cd ../apps/web
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+See [the testing guide](docs/testing.md) for the acceptance-test matrix and [the security notes](docs/security.md) for deployment controls.
+
+## Documentation
+
+- [Architecture and dependency decisions](docs/architecture.md)
+- [Implementation plan and verification status](docs/phase-1-plan.md)
+- [Security notes](docs/security.md)
+- [Testing guide](docs/testing.md)
