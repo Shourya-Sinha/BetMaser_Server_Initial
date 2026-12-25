@@ -24,6 +24,8 @@ services:
     build:
       context: .
       dockerfile: infrastructure/docker/web.Dockerfile
+      args:
+        API_INTERNAL_URL: http://backend:8000
     environment:
       API_INTERNAL_URL: http://backend:8000
       NEXT_TELEMETRY_DISABLED: "1"

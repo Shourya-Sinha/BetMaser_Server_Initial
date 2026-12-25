@@ -64,7 +64,7 @@ nova-ai/
 ## Request flow
 
 1. The browser calls same-origin `/api/*` URLs.
-2. Next.js rewrites those requests to `API_INTERNAL_URL` on the server. The browser never needs a backend hostname or provider credential.
+2. Next.js rewrites those requests to `API_INTERNAL_URL` on the server. The browser never needs a backend hostname or provider credential. Docker Compose passes this value as both a web-image build argument and a runtime environment variable because Next.js evaluates rewrites during `next build`.
 3. FastAPI validates input with Pydantic and uses a request-scoped SQLAlchemy session.
 4. A submission from a new workspace creates a conversation and saves the question as a local message; a follow-up in the active chat is saved to that conversation instead.
 5. The web-search endpoint calls the configured SearXNG `/search` endpoint with JSON output, validates and deduplicates returned HTTP/HTTPS results, and saves the query and sources.
