@@ -1,0 +1,175 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+from urllib.parse import urldefrag, urlparse
+
+import httpx
+from sqlalchemy.orm import Session
+
+from app.models.conversation import Conversation
+from app.models.search import SearchQuery, Source
+from app.schemas.search import SearchQueryRead, SourceRead
+
+
+class SearchProviderError(Exception):
+    """A safe, user-facing search provider failure."""
+
+
+def _clean_text(value: Any) -> str:
+    if not isinstance(value, str):
+        return ""
+    return " ".join(value.split())
+
+
+class SearXNGSearchAdapter:
+    """Retrieve real results from a configured SearXNG JSON endpoint."""
+
+    def __init__(
+        self,
+        base_url: str,
+        timeout_seconds: float = 10.0,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        parsed = urlparse(base_url)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.netloc
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise SearchProviderError("The SearXNG URL is not configured correctly.")
+        self.base_url = base_url.rstrip("/")
+        self.timeout_seconds = timeout_seconds
+        self.transport = transport
+
+    def search(
+        self,
+        query: str,
+        limit: int,
+        region: str = "us",
+        language: str = "en",
+    ) -> list[dict[str, Any]]:
+        params: dict[str, str | int] = {
+            "q": query,
+            "format": "json",
+            "limit": limit,
+            "language": language,
+        }
+        if region:
+            params["region"] = region
+
+        try:
+            with httpx.Client(
+                timeout=self.timeout_seconds,
+                transport=self.transport,
+                follow_redirects=False,
+            ) as client:
+                response = client.get(
+                    f"{self.base_url}/search",
+                    params=params,
+                    headers={"Accept": "application/json", "User-Agent": "NOVA-AI/0.1"},
+                )
+                if response.status_code == 429:
+                    raise SearchProviderError("The search provider rate limit was reached. Try again later.")
+                response.raise_for_status()
+                payload = response.json()
+        except SearchProviderError:
+            raise
+        except (httpx.HTTPError, ValueError) as exc:
+            raise SearchProviderError(
+                "The search provider is unavailable or returned an invalid response."
+            ) from exc
+
+        if not isinstance(payload, dict) or not isinstance(payload.get("results"), list):
+            raise SearchProviderError("The search provider returned an invalid response.")
+
+        results: list[dict[str, Any]] = []
+        seen_urls: set[str] = set()
+        for item in payload["results"]:
+            if not isinstance(item, dict):
+                continue
+            raw_url = item.get("url")
+            if not isinstance(raw_url, str):
+                continue
+            parsed_url = urlparse(raw_url)
+            if (
+                parsed_url.scheme not in {"http", "https"}
+                or not parsed_url.netloc
+                or parsed_url.username is not None
+                or parsed_url.password is not None
+            ):
+                continue
+            normalized_url = urldefrag(raw_url)[0]
+            if len(normalized_url) > 2048 or normalized_url in seen_urls:
+                continue
+            seen_urls.add(normalized_url)
+
+            domain = parsed_url.netloc.lower()
+            title = _clean_text(item.get("title")) or domain
+            snippet = _clean_text(item.get("content") or item.get("snippet"))
+            engine = _clean_text(item.get("engine")) or None
+            raw_score = item.get("score")
+            score = (
+                float(raw_score)
+                if isinstance(raw_score, (int, float)) and not isinstance(raw_score, bool)
+                else None
+            )
+            results.append(
+                {
+                    "url": normalized_url,
+                    "title": title[:500],
+                    "domain": domain[:255],
+                    "snippet": snippet,
+                    "engine": engine[:100] if engine else None,
+                    "score": score,
+                }
+            )
+            if len(results) >= limit:
+                break
+        return results
+
+
+def read_search(search: SearchQuery) -> SearchQueryRead:
+    return SearchQueryRead(
+        id=search.id,
+        query=search.query,
+        provider=search.provider,
+        created_at=search.created_at,
+        sources=[
+            SourceRead(
+                id=source.id,
+                url=source.url,
+                title=source.title,
+                domain=source.domain,
+                snippet=source.snippet,
+                engine=source.engine,
+                score=source.score,
+                retrieved_at=source.retrieved_at,
+            )
+            for source in search.sources
+        ],
+    )
+
+
+def save_search(
+    db: Session,
+    conversation: Conversation,
+    query: str,
+    provider: str,
+    results: list[dict[str, Any]],
+) -> SearchQueryRead:
+    search = SearchQuery(
+        conversation_id=conversation.id,
+        query=query,
+        provider=provider,
+    )
+    for result in results:
+        search.sources.append(Source(**result))
+    conversation.updated_at = datetime.now(timezone.utc)
+    db.add(search)
+    db.commit()
+    db.refresh(search)
+    return read_search(search)

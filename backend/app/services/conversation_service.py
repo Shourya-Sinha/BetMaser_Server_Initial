@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models.conversation import Conversation
 from app.models.message import Message
+from app.models.search import SearchQuery, Source
 from app.schemas.conversations import (
     ConversationCreate,
     ConversationRead,
@@ -16,10 +17,14 @@ from app.schemas.conversations import (
     MessageCreate,
     MessageRead,
 )
+from app.schemas.search import SearchQueryRead, SourceRead
 
 
 def _conversation_query():
-    return select(Conversation).options(selectinload(Conversation.messages))
+    return select(Conversation).options(
+        selectinload(Conversation.messages),
+        selectinload(Conversation.search_queries).selectinload(SearchQuery.sources),
+    )
 
 
 def _summary(conversation: Conversation) -> ConversationSummary:
@@ -30,6 +35,29 @@ def _summary(conversation: Conversation) -> ConversationSummary:
         created_at=conversation.created_at,
         updated_at=conversation.updated_at,
         message_count=len(conversation.messages),
+    )
+
+
+def _read_source(source: Source) -> SourceRead:
+    return SourceRead(
+        id=source.id,
+        url=source.url,
+        title=source.title,
+        domain=source.domain,
+        snippet=source.snippet,
+        engine=source.engine,
+        score=source.score,
+        retrieved_at=source.retrieved_at,
+    )
+
+
+def _read_search(search: SearchQuery) -> SearchQueryRead:
+    return SearchQueryRead(
+        id=search.id,
+        query=search.query,
+        provider=search.provider,
+        created_at=search.created_at,
+        sources=[_read_source(source) for source in search.sources],
     )
 
 
@@ -53,6 +81,7 @@ def create_conversation(db: Session, payload: ConversationCreate) -> Conversatio
         updated_at=conversation.updated_at,
         message_count=0,
         messages=[],
+        searches=[],
     )
 
 
@@ -77,6 +106,7 @@ def read_conversation(conversation: Conversation) -> ConversationRead:
             )
             for message in conversation.messages
         ],
+        searches=[_read_search(search) for search in conversation.search_queries],
     )
 
 

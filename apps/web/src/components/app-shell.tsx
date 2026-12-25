@@ -124,6 +124,17 @@ export function AppShell() {
     onError: (error) => setActionError(errorMessage(error)),
   });
 
+  const searchMutation = useMutation({
+    mutationFn: ({ conversationId, query }: { conversationId: string; query: string }) =>
+      api.searchWeb(conversationId, query),
+    onSuccess: (_, { conversationId }) => {
+      queryClient.invalidateQueries({ queryKey: ["conversation", conversationId] });
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      setActionError(null);
+    },
+    onError: (error) => setActionError(errorMessage(error)),
+  });
+
   const addNoteMutation = useMutation({
     mutationFn: ({ id, content }: { id: string; content: string }) =>
       api.addMessage(id, { role: "user", content }),
@@ -174,7 +185,11 @@ export function AppShell() {
       setActionError("Enter a question or research topic first.");
       return;
     }
-    createConversationMutation.mutate(title);
+    createConversationMutation.mutate(title, {
+      onSuccess: (conversation) => {
+        searchMutation.mutate({ conversationId: conversation.id, query: title });
+      },
+    });
   }
 
   function handleNavigate(id: string) {
@@ -259,6 +274,8 @@ export function AppShell() {
             onTogglePin={() => togglePin(activeConversation)}
             onAddNote={(content) => addNoteMutation.mutate({ id: activeConversation.id, content })}
             busy={addNoteMutation.isPending}
+            searching={searchMutation.isPending && searchMutation.variables?.conversationId === activeConversation.id}
+            searchError={searchMutation.isError && searchMutation.variables?.conversationId === activeConversation.id ? actionError : null}
           />
         );
       }
@@ -270,7 +287,7 @@ export function AppShell() {
           onSubmit={handleSubmit}
           recent={conversations}
           onOpenConversation={handleOpenConversation}
-          busy={createConversationMutation.isPending}
+          busy={createConversationMutation.isPending || searchMutation.isPending}
           error={actionError ?? (conversationsQuery.error ? errorMessage(conversationsQuery.error) : null)}
         />
       );
@@ -299,7 +316,7 @@ export function AppShell() {
           onOpenMenu={() => setMobileMenuOpen(true)}
           onToggleResearchPanel={toggleResearchPanel}
           researchPanelOpen={researchPanelOpen}
-          busy={createConversationMutation.isPending}
+          busy={createConversationMutation.isPending || searchMutation.isPending}
         />
         <div className="flex flex-col xl:flex-row">
           <main className="min-w-0 flex-1 pb-24 lg:pb-0">
@@ -308,7 +325,12 @@ export function AppShell() {
             )}
             {content}
           </main>
-          <ResearchPanel open={researchPanelOpen} onClose={toggleResearchPanel} title={activeConversation?.title} />
+          <ResearchPanel
+            open={researchPanelOpen}
+            onClose={toggleResearchPanel}
+            title={activeConversation?.title}
+            sources={activeConversation?.searches?.at(-1)?.sources ?? []}
+          />
         </div>
       </div>
 

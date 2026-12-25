@@ -7,6 +7,8 @@ services:
       - .env
     environment:
       DATABASE_URL: sqlite:////data/nova.db
+      SEARXNG_BASE_URL: ${SEARXNG_BASE_URL:-http://127.0.0.1:8080}
+      SEARXNG_SECRET: ""
     volumes:
       - nova_data:/data
     expose:
@@ -22,8 +24,6 @@ services:
     build:
       context: .
       dockerfile: infrastructure/docker/web.Dockerfile
-    env_file:
-      - .env
     environment:
       API_INTERNAL_URL: http://backend:8000
       NEXT_TELEMETRY_DISABLED: "1"
@@ -33,5 +33,21 @@ services:
       backend:
         condition: service_healthy
 
+  searxng:
+    image: docker.io/searxng/searxng:${SEARXNG_VERSION:-latest}
+    profiles:
+      - search
+    environment:
+      SEARXNG_BIND_ADDRESS: 0.0.0.0
+      SEARXNG_PORT: "8080"
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-}
+      SEARXNG_LIMITER: "true"
+    volumes:
+      - ./infrastructure/searxng/settings.yml:/etc/searxng/settings.yml:ro
+      - searxng_data:/var/cache/searxng
+    expose:
+      - "8080"
+
 volumes:
   nova_data:
+  searxng_data:

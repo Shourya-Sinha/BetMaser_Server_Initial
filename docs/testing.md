@@ -9,7 +9,7 @@ cd backend
 ../.venv/bin/pytest
 ```
 
-The suite covers health checks, safe settings defaults, settings validation/persistence, conversation creation, messages, pinning, listing, deletion, and invalid input.
+The suite covers health checks, settings defaults and validation, conversation lifecycle, messages, pinning, deletion, web-search persistence, result validation/deduplication, invalid provider responses, and safe provider failure.
 
 ### Frontend
 
@@ -21,7 +21,7 @@ npm run lint
 npm run build
 ```
 
-The suite covers UI-state transitions and same-origin API/error behavior. The production build also runs Next.js type and lint checks.
+The suite covers UI-state transitions, same-origin API/error behavior, search request payloads, and safe external source links. The production build also runs Next.js type and lint checks.
 
 ### Migration smoke test
 
@@ -30,11 +30,22 @@ cd backend
 DATABASE_URL=sqlite:///:memory: ../.venv/bin/alembic upgrade head
 ```
 
-## Phase 9 acceptance matrix
+For a file-backed migration check, upgrade, downgrade, and upgrade again against a temporary SQLite URL.
 
-The following tests must be added and run before calling the full product complete:
+## Search acceptance checks
 
-1. Cloud answer with real retrieved citations.
+1. Start SearXNG with JSON output enabled and configure `SEARXNG_BASE_URL`.
+2. Submit a question from the main search box.
+3. Confirm that the workspace saves the question and displays only results returned by SearXNG.
+4. Open a result and confirm that it reaches the original HTTP/HTTPS page.
+5. Reopen the workspace and confirm that its saved search and sources are present.
+6. Stop SearXNG and confirm that the app shows a connection error without adding fabricated results.
+
+## Later acceptance matrix
+
+The following tests must be added and run before calling the complete product finished:
+
+1. Model-backed answer with real retrieved citations.
 2. Current-events answer based on live results.
 3. Bounded deep-research report with sources.
 4. Simulated provider HTTP 429 triggers an eligible fallback.

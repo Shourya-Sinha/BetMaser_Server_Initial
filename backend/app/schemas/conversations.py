@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.search import SearchQueryRead
+
 
 class MessageCreate(BaseModel):
     role: Literal["user", "assistant", "system"]
@@ -61,6 +63,7 @@ class ConversationRead(BaseModel):
     updated_at: datetime
     message_count: int
     messages: list[MessageRead] = Field(default_factory=list)
+    searches: list[SearchQueryRead] = Field(default_factory=list)
 
 
 class ConversationSummary(BaseModel):

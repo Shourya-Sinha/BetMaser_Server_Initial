@@ -3,6 +3,7 @@ import type {
   Conversation,
   ConversationSummary,
   Message,
+  WebSearch,
 } from "@/lib/types";
 
 const API_ROOT = "/api";
@@ -62,5 +63,10 @@ export const api = {
     request<Message>(`/conversations/${id}/messages`, {
       method: "POST",
       body: JSON.stringify(message),
+    }),
+  searchWeb: (conversationId: string, query: string, limit?: number) =>
+    request<WebSearch>("/search", {
+      method: "POST",
+      body: JSON.stringify({ conversation_id: conversationId, query, ...(limit ? { limit } : {}) }),
     }),
 };

@@ -1,0 +1,38 @@
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, Field, field_validator
+
+
+class SourceRead(BaseModel):
+    id: int
+    url: str
+    title: str
+    domain: str
+    snippet: str
+    engine: str | None = None
+    score: float | None = None
+    retrieved_at: datetime
+
+
+class SearchQueryRead(BaseModel):
+    id: int
+    query: str
+    provider: str
+    created_at: datetime
+    sources: list[SourceRead] = Field(default_factory=list)
+
+
+class SearchRequest(BaseModel):
+    conversation_id: str = Field(min_length=1, max_length=36)
+    query: str = Field(min_length=1, max_length=1000)
+    limit: int | None = Field(default=None, ge=1, le=20)
+
+    @field_validator("query")
+    @classmethod
+    def query_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Search query cannot be blank")
+        return value

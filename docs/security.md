@@ -1,14 +1,17 @@
 # NOVA AI security notes
 
-## Phase 1 controls
+## Current controls
 
 - Provider credentials are absent from source and from `.env.example`; real values must never be committed.
 - The frontend uses relative `/api` URLs. `API_INTERNAL_URL` is a server-only Next.js rewrite destination.
 - CORS is disabled for credentials and defaults to explicit localhost origins. Direct deployments must set a JSON allowlist in `CORS_ORIGINS`.
-- Pydantic validates settings, titles, roles, content lengths, regions, languages, and result limits.
+- Pydantic validates settings, titles, roles, content lengths, regions, languages, result limits, and search requests.
 - Conversation deletion requires browser confirmation and uses ORM cascade behavior.
 - Next.js sends `X-Content-Type-Options: nosniff` and a strict referrer policy.
-- SQLite is the default local store; no cloud document upload endpoint exists in Phase 1.
+- SQLite is the default local store; no cloud document upload endpoint exists.
+- SearXNG result URLs must use HTTP/HTTPS, may not contain credentials, and are deduplicated after fragment removal.
+- Search provider failures return safe messages and never substitute fabricated results.
+- The optional SearXNG deployment requires an environment-provided secret; no secret is committed.
 
 ## Required controls for later phases
 
@@ -20,7 +23,7 @@
 6. Allow only approved document extensions and sizes; scan and isolate uploads; keep documents local unless the user explicitly grants cloud use.
 7. Add authentication/authorization before exposing the API beyond a trusted local interface. Use secure CORS and CSRF protections for cookie-based deployments.
 8. Provide an emergency stop for background research and bound all autonomous jobs by time, queries, sources, tokens, and concurrency.
-9. Test SSRF, prompt-injection, upload, secret-leak, CORS, and destructive-action scenarios in the Phase 9 security suite.
+9. Test SSRF, prompt-injection, upload, secret-leak, CORS, and destructive-action scenarios in the security suite.
 
 ## Preview and deployment
 

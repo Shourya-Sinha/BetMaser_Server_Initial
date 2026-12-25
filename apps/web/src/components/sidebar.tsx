@@ -31,7 +31,7 @@ interface NavItem {
 
 const workspaceItems: NavItem[] = [
   { id: "search", label: "New Search", icon: Search },
-  { id: "future:ai-search", label: "AI Search", icon: Sparkles, phase: "Phases 3 & 5" },
+  { id: "future:ai-search", label: "AI Search", icon: Sparkles, phase: "Live" },
   { id: "future:deep-research", label: "Deep Research", icon: Brain, phase: "Phase 6" },
   { id: "future:discover", label: "Discover", icon: Compass, phase: "Phase 5" },
   { id: "future:images", label: "Images", icon: Image, phase: "Phase 7" },

@@ -67,7 +67,7 @@ export function SettingsView({
               <Toggle label="Local-only mode" checked={draft.local_only} onChange={(value) => update("local_only", value)} />
             </div>
             <div className="flex items-center justify-between gap-4 border-t border-line pt-5">
-              <div><div className="text-sm text-ink">Allow cloud AI usage</div><p className="mt-1 text-xs leading-5 text-muted">Records your preference only. No cloud provider is configured in Phase 1.</p></div>
+              <div><div className="text-sm text-ink">Allow cloud AI usage</div><p className="mt-1 text-xs leading-5 text-muted">Records your preference only. No cloud provider is configured in this workspace.</p></div>
               <Toggle label="Allow cloud AI usage" checked={draft.cloud_usage_permission} onChange={(value) => update("cloud_usage_permission", value)} />
             </div>
           </div>
@@ -79,7 +79,7 @@ export function SettingsView({
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <label className="text-xs font-medium text-muted">Search provider
               <select value={draft.search_provider} onChange={(event) => update("search_provider", event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink focus:border-accent focus:outline-none">
-                <option value="searxng">SearXNG · Phase 3</option>
+                <option value="searxng">SearXNG</option>
                 <option value="disabled">Disabled</option>
               </select>
             </label>

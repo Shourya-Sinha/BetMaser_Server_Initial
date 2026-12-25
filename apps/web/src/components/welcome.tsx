@@ -53,7 +53,7 @@ export function Welcome({
             Search beyond <span className="text-gradient">limits.</span>
           </h1>
           <p className="mt-5 max-w-xl text-sm leading-6 text-muted sm:text-base">
-            A calm, browser-like space for your next question. Phase 1 gives you persistent local workspaces; live search and AI answers arrive in their own verified phases.
+            A calm, browser-like space for your next question. Enter a question to create a workspace and retrieve real web results through your configured SearXNG provider.
           </p>
 
           <form onSubmit={onSubmit} className="mt-8">
@@ -70,7 +70,7 @@ export function Welcome({
                 disabled={busy}
                 className="flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
               >
-                {busy ? "Creating…" : "Start research"}
+                {busy ? "Searching…" : "Search the web"}
                 <ArrowUpRight className="h-4 w-4" />
               </button>
             </div>
