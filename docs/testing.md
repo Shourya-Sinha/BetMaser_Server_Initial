@@ -9,7 +9,7 @@ cd backend
 ../.venv/bin/pytest
 ```
 
-The suite covers health checks, settings defaults and validation, conversation lifecycle, messages, pinning, deletion, web-search persistence, result validation/deduplication, provider adapters, router fallback, citation validation, saved answers, safe source reading and SSRF redirect checks, invalid provider responses, and safe provider failure.
+The suite covers health checks, settings defaults and validation, conversation lifecycle, messages, pinning, deletion, web-search persistence, streaming progress stages, result validation/deduplication, provider adapters, router fallback, citation validation, saved answers, safe source reading and SSRF redirect checks, invalid provider responses, and safe provider failure.
 
 ### Frontend
 
@@ -21,7 +21,7 @@ npm run lint
 npm run build
 ```
 
-The suite covers UI-state transitions, same-origin API/error behavior, search request payloads, active-chat submission routing, in-app source reader loading and errors, clickable answer citations, and sidebar tooltip behavior. The production build also runs Next.js type and lint checks.
+The suite covers UI-state transitions, same-origin API/error behavior, search request payloads, streaming progress parsing, visible backend stage messages, active-chat submission routing, in-app source reader loading and errors, clickable answer citations, and sidebar tooltip behavior. The production build also runs Next.js type and lint checks.
 
 ### Migration smoke test
 
@@ -35,7 +35,7 @@ For a file-backed migration check, upgrade, downgrade, and upgrade again against
 ## Search acceptance checks
 
 1. Start SearXNG with JSON output enabled and configure `SEARXNG_BASE_URL`.
-2. Submit a question from the main search box.
+2. Submit a question from the main search box and watch the real backend stages: online search started, preparing citations, AI summarization started, then answer ready.
 3. Confirm that the workspace saves the question and displays only results returned by SearXNG.
 4. Select a result and confirm that readable source text opens inside NOVA AI; if a site blocks automated reading, use the in-app retry action instead of an external browser.
 5. Reopen the workspace and confirm that its saved search and sources are present.

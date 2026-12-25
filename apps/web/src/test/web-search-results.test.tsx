@@ -64,6 +64,23 @@ describe("WebSearchResults", () => {
     expect(screen.getByText(/The lead actor is identified/)).toBeInTheDocument();
   });
 
+  it("shows backend progress stages while search is running", () => {
+    render(
+      <WebSearchResults
+        searches={[search]}
+        searching={true}
+        error={null}
+        progress={{ stage: "ai_started", message: "AI summarization started…" }}
+        onOpenSource={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent("AI summarization started…");
+    expect(screen.getByText("Online search")).toBeInTheDocument();
+    expect(screen.getByText("Preparing citations")).toBeInTheDocument();
+    expect(screen.getByText("AI summarization")).toBeInTheDocument();
+  });
+
   it("explains provider failures without showing fabricated results", () => {
     render(<WebSearchResults searches={[]} searching={false} error="Provider unavailable" onOpenSource={vi.fn()} />);
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -55,6 +57,37 @@ def test_search_is_saved_with_conversation(client: TestClient) -> None:
     fetched = client.get(f"/api/conversations/{conversation_id}")
     assert fetched.status_code == 200
     assert fetched.json()["searches"][0]["sources"][0]["title"] == "Iron Man film cast"
+
+
+def test_search_stream_emits_real_progress_stages(client: TestClient) -> None:
+    created = client.post("/api/conversations", json={"title": "Streaming research"})
+    conversation_id = created.json()["id"]
+    app.dependency_overrides[get_search_adapter] = lambda: StubAdapter()
+    app.dependency_overrides[get_answer_service] = lambda: StubAnswerService()
+
+    with client.stream(
+        "POST",
+        "/api/search/stream",
+        json={"conversation_id": conversation_id, "query": "Iron Man"},
+    ) as response:
+        assert response.status_code == 200
+        payload = "".join(response.iter_text())
+
+    events = [
+        json.loads(line.removeprefix("data: "))
+        for line in payload.splitlines()
+        if line.startswith("data: ")
+    ]
+    assert [event["stage"] for event in events] == [
+        "search_started",
+        "citations_preparing",
+        "ai_started",
+        "completed",
+    ]
+    assert events[1]["source_count"] == 1
+    assert events[1]["search"]["sources"][0]["url"] == "https://example.com/iron-man"
+    assert events[-1]["search"]["answer"]["content"].endswith("[1]")
+    assert events[-1]["message"] == "AI summarization finished. Answer ready."
 
 
 def test_answer_failure_preserves_real_search_results(client: TestClient) -> None:

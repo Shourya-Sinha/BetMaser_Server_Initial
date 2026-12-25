@@ -1,7 +1,8 @@
 "use client";
 
-import { AlertCircle, BookOpen, Globe, Loader2, Search, Sparkles } from "lucide-react";
-import type { WebSearch, WebSource } from "@/lib/types";
+import { AlertCircle, BookOpen, Globe, Search, Sparkles } from "lucide-react";
+import type { SearchProgressEvent, WebSearch, WebSource } from "@/lib/types";
+import { SearchProgress } from "@/components/search-progress";
 
 function AnswerText({
   content,
@@ -43,19 +44,17 @@ export function WebSearchResults({
   searches,
   searching,
   error,
+  progress = null,
   onOpenSource,
 }: {
   searches: WebSearch[];
   searching: boolean;
   error: string | null;
+  progress?: SearchProgressEvent | null;
   onOpenSource: (source: WebSource) => void;
 }) {
   if (searching) {
-    return (
-      <div className="flex items-center gap-3 rounded-2xl border border-accent/20 bg-accent-soft/30 p-4 text-sm text-accent" role="status">
-        <Loader2 className="h-4 w-4 animate-spin" /> Searching the web and preparing a cited answer…
-      </div>
-    );
+    return <SearchProgress progress={progress} />;
   }
 
   if (error) {

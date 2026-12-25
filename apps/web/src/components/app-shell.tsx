@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
-import type { AppSettings, ConversationSummary, WebSource } from "@/lib/types";
+import type { AppSettings, Conversation, ConversationSummary, SearchProgressEvent, WebSource } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/stores/ui-store";
 import { ConversationView } from "@/components/conversation-view";
@@ -68,6 +68,10 @@ export function AppShell() {
   const [query, setQuery] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [selectedSource, setSelectedSource] = useState<WebSource | null>(null);
+  const [searchProgress, setSearchProgress] = useState<{
+    conversationId: string;
+    event: SearchProgressEvent;
+  } | null>(null);
   const closeSourceReader = useCallback(() => setSelectedSource(null), []);
 
   const settingsQuery = useQuery({ queryKey: ["settings"], queryFn: api.getSettings });
@@ -128,14 +132,38 @@ export function AppShell() {
   });
 
   const searchMutation = useMutation({
-    mutationFn: ({ conversationId, query }: { conversationId: string; query: string }) =>
-      api.searchWeb(conversationId, query),
+    mutationFn: ({ conversationId, query }: { conversationId: string; query: string }) => {
+      setSearchProgress({
+        conversationId,
+        event: { stage: "search_started", message: "Starting online search…" },
+      });
+      return api.searchWebStream(conversationId, query, (event) => {
+        setSearchProgress({ conversationId, event });
+        const search = event.search;
+        if (search) {
+          queryClient.setQueryData<Conversation>(["conversation", conversationId], (current) => {
+            if (!current) return current;
+            return {
+              ...current,
+              searches: [
+                ...current.searches.filter((item) => item.id !== search.id),
+                search,
+              ],
+            };
+          });
+        }
+      });
+    },
     onSuccess: (_, { conversationId }) => {
+      setSearchProgress(null);
       queryClient.invalidateQueries({ queryKey: ["conversation", conversationId] });
       queryClient.invalidateQueries({ queryKey: ["conversations"] });
       setActionError(null);
     },
-    onError: (error) => setActionError(errorMessage(error)),
+    onError: (error) => {
+      setSearchProgress(null);
+      setActionError(errorMessage(error));
+    },
   });
 
   const addNoteMutation = useMutation({
@@ -292,6 +320,13 @@ export function AppShell() {
             busy={addNoteMutation.isPending}
             searching={searchMutation.isPending && searchMutation.variables?.conversationId === activeConversation.id}
             searchError={searchMutation.isError && searchMutation.variables?.conversationId === activeConversation.id ? actionError : null}
+            searchProgress={
+              searchMutation.isPending &&
+              searchMutation.variables?.conversationId === activeConversation.id &&
+              searchProgress?.conversationId === activeConversation.id
+                ? searchProgress.event
+                : null
+            }
             onOpenSource={setSelectedSource}
           />
         );

@@ -67,9 +67,11 @@ nova-ai/
 2. Next.js rewrites those requests to `API_INTERNAL_URL` on the server. The browser never needs a backend hostname or provider credential. Docker Compose passes this value as both a web-image build argument and a runtime environment variable because Next.js evaluates rewrites during `next build`.
 3. FastAPI validates input with Pydantic and uses a request-scoped SQLAlchemy session.
 4. A submission from a new workspace creates a conversation and saves the question as a local message; a follow-up in the active chat is saved to that conversation instead.
-5. The web-search endpoint calls the configured SearXNG `/search` endpoint with JSON output, validates and deduplicates returned HTTP/HTTPS results, and saves the query and sources.
+5. The web-search endpoint calls the configured SearXNG `/search` endpoint with JSON output, validates and deduplicates returned HTTP/HTTPS results, and saves the query and sources. The streaming endpoint emits real progress events for online search, citation preparation, and AI summarization.
 6. The answer service builds a bounded prompt from up to eight retrieved excerpts. The router tries eligible providers in order, requires valid citation markers, and finishes with Ollama. Answers and answer errors are saved with the search.
 7. The conversation API returns saved searches with the workspace. The UI renders the answer with citations that open an in-app reader; the reader fetches readable text through a size-limited source endpoint with private-network checks.
+
+`POST /api/search/stream` uses server-sent events for live UI progress. Its final event contains the saved search and answer. The existing `POST /api/search` JSON endpoint remains available for compatibility and uses the same workflow internally.
 8. TanStack Query caches and invalidates server data; Zustand owns transient sidebar, panel, and navigation state.
 
 For a direct backend deployment, `CORS_ORIGINS` must be an explicit JSON array of trusted origins. The default is localhost only; a wildcard is not used.

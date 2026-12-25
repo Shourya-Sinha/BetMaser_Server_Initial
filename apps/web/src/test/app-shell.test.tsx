@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/app-shell";
 import { api } from "@/lib/api";
-import type { AppSettings, Conversation, Message } from "@/lib/types";
+import type { AppSettings, Conversation, Message, WebSearch } from "@/lib/types";
 import { useUIStore } from "@/stores/ui-store";
 
 const settings: AppSettings = {
@@ -36,6 +36,16 @@ const message: Message = {
   created_at: "2026-12-25T00:01:00Z",
 };
 
+const webSearch: WebSearch = {
+  id: 1,
+  query: message.content,
+  provider: "searxng",
+  created_at: "2026-12-25T00:02:00Z",
+  sources: [],
+  answer: null,
+  answer_error: null,
+};
+
 describe("AppShell search flow", () => {
   beforeEach(() => {
     useUIStore.setState({
@@ -58,14 +68,10 @@ describe("AppShell search flow", () => {
     vi.spyOn(api, "listConversations").mockResolvedValue([]);
     vi.spyOn(api, "getConversation").mockResolvedValue(conversation);
     vi.spyOn(api, "addMessage").mockResolvedValue(message);
-    vi.spyOn(api, "searchWeb").mockResolvedValue({
-      id: 1,
-      query: message.content,
-      provider: "searxng",
-      created_at: "2026-12-25T00:02:00Z",
-      sources: [],
-      answer: null,
-      answer_error: null,
+    vi.spyOn(api, "searchWebStream").mockImplementation(async (_conversationId, _query, onProgress) => {
+      onProgress({ stage: "search_started", message: "Starting online search…" });
+      onProgress({ stage: "completed", message: "AI summarization finished. Answer ready.", search: webSearch });
+      return webSearch;
     });
     vi.spyOn(api, "createConversation").mockResolvedValue(conversation);
   });
@@ -97,7 +103,7 @@ describe("AppShell search flow", () => {
       });
     });
     await waitFor(() => {
-      expect(api.searchWeb).toHaveBeenCalledWith(conversation.id, message.content);
+      expect(api.searchWebStream).toHaveBeenCalledWith(conversation.id, message.content, expect.any(Function));
     });
     expect(api.createConversation).not.toHaveBeenCalled();
     queryClient.clear();

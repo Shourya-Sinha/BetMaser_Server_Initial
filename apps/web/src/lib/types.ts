@@ -58,6 +58,21 @@ export interface WebSearch {
   answer_error?: string | null;
 }
 
+export type SearchStage =
+  | "search_started"
+  | "citations_preparing"
+  | "ai_started"
+  | "completed"
+  | "error";
+
+export interface SearchProgressEvent {
+  stage: SearchStage;
+  message: string;
+  search?: WebSearch;
+  source_count?: number;
+  status_code?: number;
+}
+
 export interface ConversationSummary {
   id: string;
   title: string;
