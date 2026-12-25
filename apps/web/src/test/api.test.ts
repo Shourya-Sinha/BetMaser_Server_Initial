@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
+import type { SearchProgressEvent } from "@/lib/types";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -47,6 +48,50 @@ describe("API client", () => {
     );
 
     await expect(api.updateSettings({ theme: "light" })).rejects.toThrow("Invalid settings");
+  });
+
+  it("reads real search progress events from the stream", async () => {
+    const search = {
+      id: 1,
+      query: "Iron Man",
+      provider: "searxng",
+      created_at: "2026-12-25T00:02:00Z",
+      sources: [],
+      answer: null,
+      answer_error: null,
+    };
+    const events = [
+      { stage: "search_started", message: "Starting online search…" },
+      { stage: "citations_preparing", message: "Online search complete. Preparing citations…", search },
+      { stage: "ai_started", message: "AI summarization started…" },
+      { stage: "completed", message: "AI summarization finished. Answer ready.", search },
+    ];
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const event of events) {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+        }
+        controller.close();
+      },
+    });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, body });
+    vi.stubGlobal("fetch", fetchMock);
+    const received: SearchProgressEvent[] = [];
+
+    const result = await api.searchWebStream("conversation-1", "Iron Man", (event) => received.push(event));
+
+    expect(received.map((event) => event.stage)).toEqual([
+      "search_started",
+      "citations_preparing",
+      "ai_started",
+      "completed",
+    ]);
+    expect(result).toEqual(search);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/search/stream",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 
   it("loads a saved source for the in-app reader", async () => {

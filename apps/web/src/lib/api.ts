@@ -3,11 +3,23 @@ import type {
   Conversation,
   ConversationSummary,
   Message,
+  SearchProgressEvent,
   SourceContent,
   WebSearch,
 } from "@/lib/types";
 
 const API_ROOT = "/api";
+
+async function errorFromResponse(response: Response): Promise<Error> {
+  let message = `Request failed (${response.status})`;
+  try {
+    const body = (await response.json()) as { detail?: string };
+    if (body.detail) message = body.detail;
+  } catch {
+    // Keep the status-based message when the response is not JSON.
+  }
+  return new Error(message);
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_ROOT}${path}`, {
@@ -18,19 +30,70 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
 
-  if (!response.ok) {
-    let message = `Request failed (${response.status})`;
-    try {
-      const body = (await response.json()) as { detail?: string };
-      if (body.detail) message = body.detail;
-    } catch {
-      // Keep the status-based message when the response is not JSON.
-    }
-    throw new Error(message);
-  }
-
+  if (!response.ok) throw await errorFromResponse(response);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+async function searchStream(
+  conversationId: string,
+  query: string,
+  onProgress: (event: SearchProgressEvent) => void,
+  limit?: number,
+): Promise<WebSearch> {
+  const response = await fetch(`${API_ROOT}/search/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ conversation_id: conversationId, query, ...(limit ? { limit } : {}) }),
+  });
+  if (!response.ok) throw await errorFromResponse(response);
+  if (!response.body) throw new Error("The search stream is unavailable.");
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalSearch: WebSearch | null = null;
+
+  const processBlock = (block: string) => {
+    const data = block
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trimStart())
+      .join("\n");
+    if (!data) return;
+
+    let event: SearchProgressEvent;
+    try {
+      event = JSON.parse(data) as SearchProgressEvent;
+    } catch {
+      throw new Error("The search stream returned an invalid response.");
+    }
+    onProgress(event);
+    if (event.stage === "error") {
+      throw new Error(event.message || "The search could not be completed.");
+    }
+    if (event.stage === "completed" && event.search) finalSearch = event.search;
+  };
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        buffer += decoder.decode();
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() ?? "";
+      for (const block of blocks) processBlock(block);
+    }
+    if (buffer.trim()) processBlock(buffer);
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (!finalSearch) throw new Error("The search stream ended before the answer was ready.");
+  return finalSearch;
 }
 
 export const api = {
@@ -70,5 +133,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ conversation_id: conversationId, query, ...(limit ? { limit } : {}) }),
     }),
+  searchWebStream: (
+    conversationId: string,
+    query: string,
+    onProgress: (event: SearchProgressEvent) => void,
+    limit?: number,
+  ) => searchStream(conversationId, query, onProgress, limit),
   getSourceContent: (id: number) => request<SourceContent>(`/sources/${id}/content`),
 };
