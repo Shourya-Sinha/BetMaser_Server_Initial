@@ -1,0 +1,33 @@
+export type Theme = "dark" | "light" | "system";
+
+export interface AppSettings {
+  theme: Theme;
+  sidebar_collapsed: boolean;
+  local_only: boolean;
+  cloud_usage_permission: boolean;
+  search_provider: string;
+  search_result_limit: number;
+  region: string;
+  language: string;
+  default_model: string;
+}
+
+export interface Message {
+  id: number;
+  role: "user" | "assistant" | "system";
+  content: string;
+  created_at: string;
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  pinned: boolean;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+}
+
+export interface Conversation extends ConversationSummary {
+  messages: Message[];
+}

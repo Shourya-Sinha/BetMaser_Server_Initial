@@ -1,0 +1,123 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ink: 25 29 43;
+  --muted: 103 112 132;
+  --surface: 247 248 252;
+  --panel: 255 255 255;
+  --line: 222 225 235;
+  --accent: 124 58 237;
+  --accent-soft: 237 233 254;
+  color-scheme: light;
+}
+
+.dark {
+  --ink: 235 238 248;
+  --muted: 145 153 174;
+  --surface: 9 11 18;
+  --panel: 15 18 28;
+  --line: 39 45 61;
+  --accent: 167 139 250;
+  --accent-soft: 46 36 75;
+  color-scheme: dark;
+}
+
+* {
+  border-color: rgb(var(--line));
+}
+
+html {
+  min-height: 100%;
+  background: rgb(var(--surface));
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: rgb(var(--ink));
+  background:
+    radial-gradient(circle at 78% -10%, rgb(var(--accent) / 0.12), transparent 32rem),
+    radial-gradient(circle at 0% 100%, rgb(34 211 238 / 0.06), transparent 28rem),
+    rgb(var(--surface));
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a,
+input,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 3px;
+}
+
+::selection {
+  color: rgb(var(--ink));
+  background: rgb(var(--accent) / 0.25);
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--line)) transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(var(--line));
+}
+
+.glass {
+  border: 1px solid rgb(var(--line) / 0.8);
+  background: rgb(var(--panel) / 0.78);
+  box-shadow: 0 18px 60px rgb(0 0 0 / 0.08);
+  backdrop-filter: blur(20px);
+}
+
+.text-gradient {
+  color: rgb(var(--accent));
+  background: linear-gradient(110deg, rgb(var(--accent)), #22d3ee 75%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.soft-grid {
+  background-image:
+    linear-gradient(rgb(var(--line) / 0.35) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--line) / 0.35) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(to bottom, black, transparent 85%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
