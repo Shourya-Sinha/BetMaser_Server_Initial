@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowLeft, FileText, Pin, PinOff, Send, Trash2 } from "lucide-react";
 import type { Conversation } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
+import { WebSearchResults } from "@/components/web-search-results";
 
 export function ConversationView({
   conversation,
@@ -12,6 +13,8 @@ export function ConversationView({
   onTogglePin,
   onAddNote,
   busy,
+  searching,
+  searchError,
 }: {
   conversation: Conversation;
   onBack: () => void;
@@ -19,6 +22,8 @@ export function ConversationView({
   onTogglePin: () => void;
   onAddNote: (content: string) => void;
   busy: boolean;
+  searching: boolean;
+  searchError: string | null;
 }) {
   const [note, setNote] = useState("");
 
@@ -60,7 +65,7 @@ export function ConversationView({
             <div className="rounded-2xl border border-dashed border-line px-5 py-10 text-center">
               <FileText className="mx-auto h-6 w-6 text-accent" />
               <h2 className="mt-3 text-sm font-semibold text-ink">This workspace is ready</h2>
-              <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-muted">Add a local note below. No AI response or citation is generated in Phase 1.</p>
+              <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-muted">Use the search box above for live web results, or add a local note below.</p>
             </div>
           ) : (
             conversation.messages.map((message) => (
@@ -72,8 +77,11 @@ export function ConversationView({
               </article>
             ))
           )}
+
+          <WebSearchResults searches={conversation.searches ?? []} searching={searching} error={searchError} />
+
           <div className="rounded-2xl border border-accent/20 bg-accent-soft/30 p-4 text-xs leading-5 text-muted">
-            <strong className="font-medium text-accent">Phase 1 boundary:</strong> notes are saved locally. Live web evidence, AI-generated answers, and citations are intentionally not simulated.
+            <strong className="font-medium text-accent">Local workspace:</strong> questions and notes are saved here. Answers use retrieved excerpts and verified citation markers when a model provider is configured.
           </div>
         </div>
 

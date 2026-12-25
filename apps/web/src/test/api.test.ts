@@ -18,6 +18,24 @@ describe("API client", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/settings", expect.objectContaining({ headers: {} }));
   });
 
+  it("posts a web search with its conversation context", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ id: 1, query: "Iron Man", sources: [] }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.searchWeb("conversation-1", "Iron Man", 5);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/search",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ conversation_id: "conversation-1", query: "Iron Man", limit: 5 }),
+      }),
+    );
+  });
+
   it("surfaces API validation details", async () => {
     vi.stubGlobal(
       "fetch",

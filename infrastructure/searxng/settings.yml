@@ -1,0 +1,19 @@
+use_default_settings: true
+
+search:
+  safe_search: 1
+  formats:
+    - html
+    - json
+
+server:
+  bind_address: "0.0.0.0"
+  port: 8080
+  limiter: true
+  public_instance: false
+  method: "GET"
+  # SEARXNG_SECRET must be supplied by the deployment environment.
+  secret_key: ""
+
+outgoing:
+  request_timeout: 5.0

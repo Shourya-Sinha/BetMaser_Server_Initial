@@ -67,7 +67,7 @@ export function SettingsView({
               <Toggle label="Local-only mode" checked={draft.local_only} onChange={(value) => update("local_only", value)} />
             </div>
             <div className="flex items-center justify-between gap-4 border-t border-line pt-5">
-              <div><div className="text-sm text-ink">Allow cloud AI usage</div><p className="mt-1 text-xs leading-5 text-muted">Records your preference only. No cloud provider is configured in Phase 1.</p></div>
+              <div><div className="text-sm text-ink">Allow cloud AI usage</div><p className="mt-1 text-xs leading-5 text-muted">Allows configured cloud providers for AI requests. API keys remain in backend environment variables.</p></div>
               <Toggle label="Allow cloud AI usage" checked={draft.cloud_usage_permission} onChange={(value) => update("cloud_usage_permission", value)} />
             </div>
           </div>
@@ -75,11 +75,11 @@ export function SettingsView({
 
         <section className="rounded-2xl border border-line bg-panel/60 p-5 sm:p-6">
           <h2 className="text-sm font-semibold text-ink">Search & models</h2>
-          <p className="mt-1 text-xs text-muted">These preferences prepare the workspace for later integrations.</p>
+          <p className="mt-1 text-xs text-muted">Search and model preferences for this workspace.</p>
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <label className="text-xs font-medium text-muted">Search provider
               <select value={draft.search_provider} onChange={(event) => update("search_provider", event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink focus:border-accent focus:outline-none">
-                <option value="searxng">SearXNG · Phase 3</option>
+                <option value="searxng">SearXNG</option>
                 <option value="disabled">Disabled</option>
               </select>
             </label>
@@ -94,7 +94,7 @@ export function SettingsView({
             </label>
             <label className="text-xs font-medium text-muted sm:col-span-2">Default model
               <input value={draft.default_model} onChange={(event) => update("default_model", event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink focus:border-accent focus:outline-none" />
-              <span className="mt-2 block text-[11px] font-normal text-muted">Automatic routing and Ollama fallback are implemented in Phase 4.</span>
+              <span className="mt-2 block text-[11px] font-normal text-muted">Applies to the local Ollama provider. Leave auto to use the backend-configured model. Cloud credentials are read only from backend environment variables.</span>
             </label>
           </div>
         </section>

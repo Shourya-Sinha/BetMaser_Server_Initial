@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models.conversation import Conversation
 from app.models.message import Message
+from app.models.search import SearchQuery
 from app.schemas.conversations import (
     ConversationCreate,
     ConversationRead,
@@ -16,10 +17,14 @@ from app.schemas.conversations import (
     MessageCreate,
     MessageRead,
 )
+from app.services.search_service import read_search
 
 
 def _conversation_query():
-    return select(Conversation).options(selectinload(Conversation.messages))
+    return select(Conversation).options(
+        selectinload(Conversation.messages),
+        selectinload(Conversation.search_queries).selectinload(SearchQuery.sources),
+    )
 
 
 def _summary(conversation: Conversation) -> ConversationSummary:
@@ -53,6 +58,7 @@ def create_conversation(db: Session, payload: ConversationCreate) -> Conversatio
         updated_at=conversation.updated_at,
         message_count=0,
         messages=[],
+        searches=[],
     )
 
 
@@ -77,6 +83,7 @@ def read_conversation(conversation: Conversation) -> ConversationRead:
             )
             for message in conversation.messages
         ],
+        searches=[read_search(search) for search in conversation.search_queries],
     )
 
 

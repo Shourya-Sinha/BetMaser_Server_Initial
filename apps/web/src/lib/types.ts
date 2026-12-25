@@ -19,6 +19,36 @@ export interface Message {
   created_at: string;
 }
 
+export interface WebSource {
+  id: number;
+  url: string;
+  title: string;
+  domain: string;
+  snippet: string;
+  engine: string | null;
+  score: number | null;
+  retrieved_at: string;
+}
+
+export interface AIAnswer {
+  content: string;
+  provider: string;
+  model: string;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  created_at: string;
+}
+
+export interface WebSearch {
+  id: number;
+  query: string;
+  provider: string;
+  created_at: string;
+  sources: WebSource[];
+  answer?: AIAnswer | null;
+  answer_error?: string | null;
+}
+
 export interface ConversationSummary {
   id: string;
   title: string;
@@ -30,4 +60,5 @@ export interface ConversationSummary {
 
 export interface Conversation extends ConversationSummary {
   messages: Message[];
+  searches: WebSearch[];
 }

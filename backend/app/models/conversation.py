@@ -11,6 +11,7 @@ from app.database.session import Base
 
 if TYPE_CHECKING:
     from app.models.message import Message
+    from app.models.search import SearchQuery
 
 
 class Conversation(Base):
@@ -35,4 +36,9 @@ class Conversation(Base):
         back_populates="conversation",
         cascade="all, delete-orphan",
         order_by="Message.created_at",
+    )
+    search_queries: Mapped[list[SearchQuery]] = relationship(
+        back_populates="conversation",
+        cascade="all, delete-orphan",
+        order_by="SearchQuery.created_at",
     )
