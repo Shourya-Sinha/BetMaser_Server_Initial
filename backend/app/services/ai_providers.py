@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+import logging
+import math
 import re
 from dataclasses import dataclass
 from typing import Any, Iterable, Protocol
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import httpx
+
+
+logger = logging.getLogger(__name__)
 
 
 class ProviderError(Exception):
@@ -37,23 +42,39 @@ class ModelProvider(Protocol):
 
 
 def _validate_base_url(base_url: str, provider_name: str) -> str:
-    parsed = urlparse(base_url)
-    if (
-        parsed.scheme not in {"http", "https"}
-        or not parsed.netloc
-        or parsed.username is not None
-        or parsed.password is not None
-        or parsed.query
-        or parsed.fragment
-    ):
-        raise ProviderError(f"The {provider_name} URL is not configured correctly.")
+    try:
+        if not isinstance(base_url, str) or not base_url.strip() or any(
+            character.isspace() for character in base_url
+        ):
+            raise ProviderError(f"The {provider_name} URL is not configured correctly.")
+        parsed = urlparse(base_url)
+        # Accessing port also validates malformed values such as ":bad".
+        parsed.port
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ProviderError(f"The {provider_name} URL is not configured correctly.")
+    except ProviderError:
+        raise
+    except (ValueError, UnicodeError) as exc:
+        raise ProviderError(f"The {provider_name} URL is not configured correctly.") from exc
     return base_url.rstrip("/")
 
 
 def _integer(value: Any) -> int | None:
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        if isinstance(value, float) and not math.isfinite(value):
+            return None
         return int(value)
-    return None
+    except (ValueError, OverflowError):
+        return None
 
 
 class OllamaProvider:
@@ -67,7 +88,9 @@ class OllamaProvider:
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.base_url = _validate_base_url(base_url, self.name)
-        self.model = model
+        if not model.strip():
+            raise ProviderError("The Ollama model is not configured.")
+        self.model = model.strip()
         self.timeout_seconds = timeout_seconds
         self.transport = transport
 
@@ -77,12 +100,13 @@ class OllamaProvider:
                 timeout=self.timeout_seconds,
                 transport=self.transport,
                 follow_redirects=False,
+                trust_env=False,
             ) as client:
                 response = client.post(
                     f"{self.base_url}/api/chat",
                     json={"model": self.model, "messages": messages, "stream": False},
                 )
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, ValueError, UnicodeError) as exc:
             raise ProviderError("Ollama is unavailable.") from exc
 
         if response.status_code == 404:
@@ -94,8 +118,10 @@ class OllamaProvider:
             payload = response.json()
         except (httpx.HTTPError, ValueError) as exc:
             raise ProviderError("Ollama returned an invalid response.") from exc
+        if not isinstance(payload, dict):
+            raise ProviderError("Ollama returned an invalid response.")
 
-        message = payload.get("message") if isinstance(payload, dict) else None
+        message = payload.get("message")
         content = message.get("content") if isinstance(message, dict) else None
         if not isinstance(content, str) or not content.strip():
             raise ProviderError("Ollama returned an empty answer.")
@@ -110,6 +136,8 @@ class OllamaProvider:
 
 class OpenAICompatibleProvider:
     """Adapter for Groq, OpenRouter, Cerebras, and compatible APIs."""
+
+    name: str
 
     def __init__(
         self,
@@ -142,7 +170,7 @@ class OpenAICompatibleProvider:
                         "Content-Type": "application/json",
                     },
                 )
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, ValueError, UnicodeError) as exc:
             raise ProviderError(f"{self.name} is unavailable.") from exc
 
         if response.status_code == 429:
@@ -154,14 +182,16 @@ class OpenAICompatibleProvider:
             payload = response.json()
         except (httpx.HTTPError, ValueError) as exc:
             raise ProviderError(f"{self.name} returned an invalid response.") from exc
+        if not isinstance(payload, dict):
+            raise ProviderError(f"{self.name} returned an invalid response.")
 
-        choices = payload.get("choices") if isinstance(payload, dict) else None
+        choices = payload.get("choices")
         first_choice = choices[0] if isinstance(choices, list) and choices else None
         message = first_choice.get("message") if isinstance(first_choice, dict) else None
         content = message.get("content") if isinstance(message, dict) else None
         if not isinstance(content, str) or not content.strip():
             raise ProviderError(f"{self.name} returned an empty answer.")
-        usage = payload.get("usage") if isinstance(payload, dict) else None
+        usage = payload.get("usage")
         usage = usage if isinstance(usage, dict) else {}
         return ModelResponse(
             content=content.strip(),
@@ -169,6 +199,112 @@ class OpenAICompatibleProvider:
             model=self.model,
             input_tokens=_integer(usage.get("prompt_tokens")),
             output_tokens=_integer(usage.get("completion_tokens")),
+        )
+
+
+class GeminiProvider:
+    """Google Gemini generateContent REST adapter."""
+
+    name = "gemini"
+
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        base_url: str = "https://generativelanguage.googleapis.com/v1beta",
+        timeout_seconds: float = 60.0,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        if not api_key:
+            raise ProviderError("The Gemini API key is not configured.")
+        if not model.strip():
+            raise ProviderError("The Gemini model is not configured.")
+        self.api_key = api_key
+        self.model = model.strip()
+        self.base_url = _validate_base_url(base_url, self.name)
+        self.timeout_seconds = timeout_seconds
+        self.transport = transport
+
+    def generate(self, messages: list[dict[str, str]]) -> ModelResponse:
+        system_parts: list[str] = []
+        contents: list[dict[str, Any]] = []
+        for message in messages:
+            role = message.get("role")
+            content = message.get("content")
+            if not isinstance(content, str):
+                continue
+            if role == "system":
+                system_parts.append(content)
+                continue
+            if role not in {"user", "assistant"}:
+                continue
+            contents.append(
+                {
+                    "role": "model" if role == "assistant" else "user",
+                    "parts": [{"text": content}],
+                }
+            )
+        if not contents:
+            raise ProviderError("Gemini request has no content.")
+        payload: dict[str, Any] = {"contents": contents}
+        if system_parts:
+            payload["systemInstruction"] = {"parts": [{"text": "\n".join(system_parts)}]}
+
+        model_name = self.model.removeprefix("models/")
+        url = f"{self.base_url}/models/{quote(model_name, safe='')}:generateContent"
+        try:
+            with httpx.Client(
+                timeout=self.timeout_seconds,
+                transport=self.transport,
+                follow_redirects=False,
+            ) as client:
+                response = client.post(
+                    url,
+                    json=payload,
+                    headers={
+                        "x-goog-api-key": self.api_key,
+                        "Content-Type": "application/json",
+                    },
+                )
+        except (httpx.HTTPError, ValueError, UnicodeError) as exc:
+            raise ProviderError("Gemini is unavailable.") from exc
+
+        if response.status_code == 429:
+            raise ProviderError("Gemini rate limit or quota was reached.")
+        if response.status_code in {401, 403}:
+            raise ProviderError("Gemini credentials were rejected.")
+        try:
+            response.raise_for_status()
+            response_payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ProviderError("Gemini returned an invalid response.") from exc
+        if not isinstance(response_payload, dict):
+            raise ProviderError("Gemini returned an invalid response.")
+
+        candidates = response_payload.get("candidates")
+        first_candidate = (
+            candidates[0]
+            if isinstance(candidates, list) and candidates and isinstance(candidates[0], dict)
+            else None
+        )
+        content = first_candidate.get("content") if isinstance(first_candidate, dict) else None
+        parts = content.get("parts") if isinstance(content, dict) else None
+        text_parts = [
+            part.get("text")
+            for part in parts
+            if isinstance(part, dict) and isinstance(part.get("text"), str)
+        ] if isinstance(parts, list) else []
+        text = "".join(text_parts).strip()
+        if not text:
+            raise ProviderError("Gemini returned an empty answer.")
+        usage = response_payload.get("usageMetadata")
+        usage = usage if isinstance(usage, dict) else {}
+        return ModelResponse(
+            content=text,
+            provider=self.name,
+            model=str(response_payload.get("modelVersion") or self.model),
+            input_tokens=_integer(usage.get("promptTokenCount")),
+            output_tokens=_integer(usage.get("candidatesTokenCount")),
         )
 
 
@@ -189,14 +325,19 @@ def validate_citations(content: str, source_count: int) -> None:
 class ModelRouter:
     """Try eligible providers in order and reject unverified answers."""
 
-    def __init__(self, providers: Iterable[ModelProvider]) -> None:
+    def __init__(
+        self,
+        providers: Iterable[ModelProvider],
+        initial_errors: Iterable[str] = (),
+    ) -> None:
         self.providers = list(providers)
+        self.initial_errors = list(initial_errors)
 
     def generate(
         self, messages: list[dict[str, str]], source_count: int
     ) -> ModelResponse:
         last_error: Exception | None = None
-        error_messages: list[str] = []
+        error_messages: list[str] = list(dict.fromkeys(self.initial_errors))
         for provider in self.providers:
             try:
                 response = provider.generate(messages)
@@ -206,6 +347,17 @@ class ModelRouter:
                 last_error = exc
                 message = str(exc)
                 if message and message not in error_messages:
+                    error_messages.append(message)
+                continue
+            except Exception as exc:
+                logger.error(
+                    "Provider %s failed unexpectedly (%s)",
+                    getattr(provider, "name", "unknown"),
+                    type(exc).__name__,
+                )
+                last_error = exc
+                message = "Provider returned an unexpected error."
+                if message not in error_messages:
                     error_messages.append(message)
                 continue
         details = f" Provider errors: {'; '.join(error_messages)}" if error_messages else ""

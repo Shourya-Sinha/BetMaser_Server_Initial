@@ -11,6 +11,10 @@ services:
       SEARXNG_SECRET: ""
     volumes:
       - nova_data:/data
+    # Also resolve the Docker host gateway on Linux; Docker Desktop provides
+    # host.docker.internal natively on Windows.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     expose:
       - "8000"
     healthcheck:

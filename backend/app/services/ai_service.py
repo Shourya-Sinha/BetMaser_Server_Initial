@@ -10,6 +10,7 @@ from app.models.search import SearchQuery
 from app.schemas.settings import SettingsRead
 from app.services.ai_providers import (
     AIProviderError,
+    GeminiProvider,
     ModelResponse,
     ModelRouter,
     OllamaProvider,
@@ -62,29 +63,45 @@ class AnswerService:
 def _cloud_provider(name: str, configuration: AppConfiguration):
     api_key = getattr(configuration, f"{name}_api_key", "")
     model = getattr(configuration, f"{name}_model", "")
-    if not api_key or not model:
+    if not api_key and not model:
         return None
-    try:
-        return OpenAICompatibleProvider(
-            name=name,
+    if not api_key:
+        raise ProviderError(f"The {name} API key is not configured.")
+    if not model:
+        raise ProviderError(f"The {name} model is not configured.")
+    if name == "gemini":
+        return GeminiProvider(
             api_key=api_key,
             model=model,
-            base_url=getattr(configuration, f"{name}_base_url"),
+            base_url=getattr(configuration, "gemini_base_url"),
+            timeout_seconds=configuration.gemini_timeout_seconds,
         )
-    except ProviderError:
-        return None
+    return OpenAICompatibleProvider(
+        name=name,
+        api_key=api_key,
+        model=model,
+        base_url=getattr(configuration, f"{name}_base_url"),
+    )
 
 
 def create_answer_service(workspace_settings: SettingsRead) -> AnswerService:
     configuration = get_app_settings()
     providers = []
+    configuration_errors: list[str] = []
     if workspace_settings.cloud_usage_permission:
         seen: set[str] = set()
         for name in configuration.ai_provider_priority_list:
             if name == "ollama" or name in seen:
                 continue
             seen.add(name)
-            provider = _cloud_provider(name, configuration)
+            try:
+                provider = _cloud_provider(name, configuration)
+            except ProviderError as exc:
+                configuration_errors.append(str(exc))
+                continue
+            except AttributeError:
+                configuration_errors.append(f"The {name} provider is not configured correctly.")
+                continue
             if provider is not None:
                 providers.append(provider)
     try:
@@ -100,10 +117,9 @@ def create_answer_service(workspace_settings: SettingsRead) -> AnswerService:
                 configuration.ollama_timeout_seconds,
             )
         )
-    except ProviderError:
-        # The router returns a safe answer-unavailable error when no provider is usable.
-        pass
-    return AnswerService(ModelRouter(providers))
+    except ProviderError as exc:
+        configuration_errors.append(str(exc))
+    return AnswerService(ModelRouter(providers, configuration_errors))
 
 
 def save_answer(

@@ -9,7 +9,7 @@ cd backend
 ../.venv/bin/pytest
 ```
 
-The suite covers health checks, settings defaults and validation, conversation lifecycle, messages, pinning, deletion, web-search persistence, streaming progress stages, result validation/deduplication, provider adapters, router fallback, citation validation, saved answers, safe source reading and SSRF redirect checks, invalid provider responses, and safe provider failure.
+The suite covers health checks, settings defaults and validation, conversation lifecycle, messages, pinning, deletion, web-search persistence, streaming progress stages, result validation/deduplication, Ollama/Gemini/OpenAI-compatible provider adapters, router fallback after expected and unexpected provider errors, citation validation, saved answers, safe source reading and SSRF redirect checks, invalid provider responses, and safe provider failure.
 
 ### Frontend
 
