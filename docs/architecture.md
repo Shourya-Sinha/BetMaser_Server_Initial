@@ -25,7 +25,7 @@ Deep research, document intelligence, and native desktop/mobile packages remain 
 | API | Python, FastAPI, Pydantic | Typed validation, OpenAPI documentation, and synchronous database endpoints suitable for the initial local workload |
 | Database | SQLAlchemy 2, Alembic, SQLite | Local installation with a migration path to PostgreSQL |
 | Web search | SearXNG JSON adapter | Configurable real metasearch with validated, deduplicated results |
-| AI routing | Ollama + Groq/OpenRouter/Cerebras-compatible adapters | Backend-only providers, citation validation, and local fallback |
+| AI routing | Ollama + Gemini + Groq/OpenRouter/Cerebras-compatible adapters | Backend-only providers, citation validation, and local fallback |
 | Native | Tauri 2 for Windows; Capacitor for Android | Planned packaging around the responsive web application |
 
 Exact direct backend versions are pinned in `backend/requirements.txt`, with complete resolved runtime and development trees in `backend/requirements.lock` and `backend/requirements-dev.lock`. Frontend versions and the complete transitive tree are locked in `apps/web/package-lock.json`.

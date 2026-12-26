@@ -5,9 +5,12 @@ import json
 import httpx
 import pytest
 
+from app.core.config import Settings
+from app.schemas.settings import SettingsRead
 from app.services.ai_providers import (
     AIProviderError,
     CitationError,
+    GeminiProvider,
     ModelResponse,
     ModelRouter,
     OllamaProvider,
@@ -15,6 +18,7 @@ from app.services.ai_providers import (
     ProviderError,
     validate_citations,
 )
+from app.services.ai_service import create_answer_service
 
 
 class StubProvider:
@@ -131,3 +135,93 @@ def test_openai_compatible_adapter_uses_backend_authorization() -> None:
     assert response.provider == "groq"
     assert response.content == "Cloud answer [1]"
     assert response.output_tokens == 4
+
+
+def test_router_falls_back_after_unexpected_provider_error() -> None:
+    expected = ModelResponse(content="Fallback answer. [1]", provider="local", model="test")
+    router = ModelRouter(
+        [
+            StubProvider("broken", error=RuntimeError("unexpected adapter failure")),
+            StubProvider("local", response=expected),
+        ]
+    )
+
+    assert router.generate([{"role": "user", "content": "question"}], 1) == expected
+
+
+def test_gemini_adapter_uses_generate_content_and_reads_usage() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1beta/models/gemini-test:generateContent"
+        assert request.headers["x-goog-api-key"] == "test-key"
+        payload = json.loads(request.content)
+        assert payload["systemInstruction"]["parts"][0]["text"] == "system instruction"
+        assert payload["contents"] == [
+            {"role": "user", "parts": [{"text": "question"}]}
+        ]
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {"content": {"parts": [{"text": "Gemini "}, {"text": "answer [1]"}]}}
+                ],
+                "usageMetadata": {"promptTokenCount": 11, "candidatesTokenCount": 6},
+                "modelVersion": "gemini-test",
+            },
+        )
+
+    provider = GeminiProvider(
+        "test-key",
+        "gemini-test",
+        base_url="https://gemini.test/v1beta",
+        transport=httpx.MockTransport(handler),
+    )
+    response = provider.generate(
+        [
+            {"role": "system", "content": "system instruction"},
+            {"role": "user", "content": "question"},
+        ]
+    )
+
+    assert response.content == "Gemini answer [1]"
+    assert response.provider == "gemini"
+    assert response.input_tokens == 11
+    assert response.output_tokens == 6
+
+
+def test_gemini_provider_is_selected_when_cloud_usage_is_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    configuration = Settings(
+        _env_file=None,
+        ai_provider_priority="gemini,ollama",
+        gemini_api_key="test-key",
+        gemini_model="gemini-test",
+        ollama_base_url="http://ollama.test",
+        ollama_model="test-model",
+    )
+    monkeypatch.setattr("app.services.ai_service.get_app_settings", lambda: configuration)
+
+    service = create_answer_service(SettingsRead(cloud_usage_permission=True))
+
+    assert [provider.name for provider in service.router.providers] == ["gemini", "ollama"]
+
+
+def test_incomplete_cloud_provider_reports_missing_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    configuration = Settings(
+        _env_file=None,
+        ai_provider_priority="groq,ollama",
+        groq_api_key="test-key",
+        groq_model="",
+        ollama_base_url="http://ollama.test",
+        ollama_model="test-model",
+    )
+    monkeypatch.setattr("app.services.ai_service.get_app_settings", lambda: configuration)
+
+    service = create_answer_service(SettingsRead(cloud_usage_permission=True))
+
+    assert "The groq model is not configured." in service.router.initial_errors
+
+
+def test_router_reports_configuration_errors_when_no_provider_works() -> None:
+    router = ModelRouter([], ["The groq model is not configured."])
+    with pytest.raises(AIProviderError) as exc_info:
+        router.generate([], 1)
+    assert "The groq model is not configured." in str(exc_info.value)
