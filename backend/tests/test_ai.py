@@ -90,6 +90,7 @@ def test_ollama_adapter_uses_chat_api_and_reads_usage() -> None:
         payload = json.loads(request.content)
         assert payload["stream"] is False
         assert payload["model"] == "qwen3.5:4b"
+        assert payload["keep_alive"] == -1
         return httpx.Response(
             200,
             json={
@@ -110,6 +111,45 @@ def test_ollama_adapter_uses_chat_api_and_reads_usage() -> None:
     assert response.content == "Local answer [1]"
     assert response.input_tokens == 10
     assert response.output_tokens == 5
+
+
+def test_router_preloads_ollama_once_and_keeps_it_loaded() -> None:
+    OllamaProvider._preloaded.clear()
+    requests: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = json.loads(request.content)
+        requests.append(payload)
+        if "messages" not in payload:
+            return httpx.Response(200, json={"done": True})
+        return httpx.Response(
+            200,
+            json={
+                "model": "qwen3.5:4b",
+                "message": {"content": "Local answer [1]"},
+            },
+        )
+
+    try:
+        provider = OllamaProvider(
+            "http://ollama.test",
+            "qwen3.5:4b",
+            transport=httpx.MockTransport(handler),
+        )
+        router = ModelRouter([provider])
+        messages = [{"role": "user", "content": "question"}]
+
+        assert router.generate(messages, 1).content == "Local answer [1]"
+        assert router.generate(messages, 1).content == "Local answer [1]"
+
+        preload_requests = [request for request in requests if "messages" not in request]
+        generation_requests = [request for request in requests if "messages" in request]
+        assert len(preload_requests) == 1
+        assert len(generation_requests) == 2
+        assert preload_requests[0]["keep_alive"] == -1
+        assert all(request["keep_alive"] == -1 for request in generation_requests)
+    finally:
+        OllamaProvider._preloaded.clear()
 
 
 def test_openai_compatible_adapter_uses_backend_authorization() -> None:

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/app-shell";
 import { api } from "@/lib/api";
-import type { AppSettings, Conversation, Message, WebSearch } from "@/lib/types";
+import type { AppSettings, Conversation, Message, ProviderStatus, WebSearch } from "@/lib/types";
 import { useUIStore } from "@/stores/ui-store";
 
 const settings: AppSettings = {
@@ -44,6 +44,23 @@ const webSearch: WebSearch = {
   sources: [],
   answer: null,
   answer_error: null,
+};
+
+const providerStatus: ProviderStatus = {
+  name: "groq",
+  label: "Groq",
+  kind: "cloud",
+  configured: true,
+  enabled: true,
+  status: "connected",
+  message: "API key accepted and model list is reachable.",
+  checked_at: "2026-12-25T00:03:00Z",
+  model: "groq-model",
+  installed: null,
+  loaded: null,
+  memory_bytes: null,
+  memory_vram_bytes: null,
+  expires_at: null,
 };
 
 describe("AppShell search flow", () => {
@@ -106,6 +123,22 @@ describe("AppShell search flow", () => {
       expect(api.searchWebStream).toHaveBeenCalledWith(conversation.id, message.content, expect.any(Function));
     });
     expect(api.createConversation).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+
+  it("shows provider badges on a new research workspace", async () => {
+    useUIStore.setState({ activeConversationId: null, activeSection: "search" });
+    vi.spyOn(api, "getProviderStatus").mockResolvedValue([providerStatus]);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppShell />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("AI provider status")).toBeInTheDocument();
+    expect(await screen.findByText("Groq")).toBeInTheDocument();
+    expect(document.querySelector('[data-provider="groq"]')).toHaveAttribute("data-status", "connected");
     queryClient.clear();
   });
 });

@@ -3,6 +3,7 @@ import type {
   Conversation,
   ConversationSummary,
   Message,
+  ProviderStatus,
   SearchProgressEvent,
   SourceContent,
   WebSearch,
@@ -98,6 +99,7 @@ async function searchStream(
 
 export const api = {
   getSettings: () => request<AppSettings>("/settings"),
+  getProviderStatus: () => request<ProviderStatus[]>("/providers/status"),
   updateSettings: (changes: Partial<AppSettings>) =>
     request<AppSettings>("/settings", {
       method: "PATCH",

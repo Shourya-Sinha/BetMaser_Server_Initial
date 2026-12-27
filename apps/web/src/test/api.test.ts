@@ -19,6 +19,18 @@ describe("API client", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/settings", expect.objectContaining({ headers: {} }));
   });
 
+  it("loads provider status through the same-origin backend proxy", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => [],
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api.getProviderStatus()).resolves.toEqual([]);
+    expect(fetchMock).toHaveBeenCalledWith("/api/providers/status", expect.objectContaining({ headers: {} }));
+  });
+
   it("posts a web search with its conversation context", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

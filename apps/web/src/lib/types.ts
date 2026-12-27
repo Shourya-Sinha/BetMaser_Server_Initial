@@ -12,6 +12,34 @@ export interface AppSettings {
   default_model: string;
 }
 
+export type ProviderConnectionStatus =
+  | "connected"
+  | "not_configured"
+  | "not_enabled"
+  | "unavailable"
+  | "unauthorized"
+  | "rate_limited"
+  | "model_missing"
+  | "not_loaded"
+  | "invalid_response";
+
+export interface ProviderStatus {
+  name: string;
+  label: string;
+  kind: "local" | "cloud";
+  configured: boolean;
+  enabled: boolean;
+  status: ProviderConnectionStatus;
+  message: string;
+  checked_at: string;
+  model: string | null;
+  installed: boolean | null;
+  loaded: boolean | null;
+  memory_bytes: number | null;
+  memory_vram_bytes: number | null;
+  expires_at: string | null;
+}
+
 export interface Message {
   id: number;
   role: "user" | "assistant" | "system";

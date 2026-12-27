@@ -45,7 +45,7 @@ nova-ai/
     mobile/                # Mobile packaging notes
   backend/
     app/
-      api/routes/          # Health, settings, conversations, web search
+      api/routes/          # Health, settings, providers, conversations, web search
       core/config.py       # Environment and service configuration
       database/            # SQLAlchemy base and request sessions
       models/              # Local persistence entities
@@ -73,6 +73,7 @@ nova-ai/
 
 `POST /api/search/stream` uses server-sent events for live UI progress. Its final event contains the saved search and answer. The existing `POST /api/search` JSON endpoint remains available for compatibility and uses the same workflow internally.
 8. TanStack Query caches and invalidates server data; Zustand owns transient sidebar, panel, and navigation state.
+9. `GET /api/providers/status` runs bounded read-only provider checks for the welcome and Settings badges. Cloud checks use model-list endpoints and never expose keys; Ollama checks installed and running models through `/api/tags` and `/api/ps`. These checks do not generate answers. When routing reaches Ollama, it preloads the selected model once per backend process with an empty chat request; Ollama chat requests use `keep_alive: -1` by default so the first loaded summarization model remains resident.
 
 For a direct backend deployment, `CORS_ORIGINS` must be an explicit JSON array of trusted origins. The default is localhost only; a wildcard is not used.
 

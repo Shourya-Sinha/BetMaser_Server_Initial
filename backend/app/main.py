@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import conversations, health, search, settings, sources
+from app.api.routes import conversations, health, providers, search, settings, sources
 from app.core.config import get_settings
 
 
@@ -25,6 +25,7 @@ def create_app() -> FastAPI:
     )
     application.include_router(health.router, prefix="/api")
     application.include_router(settings.router, prefix="/api")
+    application.include_router(providers.router, prefix="/api")
     application.include_router(conversations.router, prefix="/api")
     application.include_router(search.router, prefix="/api")
     application.include_router(sources.router, prefix="/api")
