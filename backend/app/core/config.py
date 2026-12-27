@@ -43,7 +43,8 @@ class Settings(BaseSettings):
     cerebras_api_key: str = ""
     cerebras_model: str = ""
     cerebras_base_url: str = "https://api.cerebras.ai/v1"
-    edge_tts_voice: str = "en-IN-SoniaNeural"
+    edge_tts_voice: str = "en-GB-SoniaNeural"
+    edge_tts_hindi_voice: str = "hi-IN-SwaraNeural"
     edge_tts_timeout_seconds: float = 20.0
 
     @property

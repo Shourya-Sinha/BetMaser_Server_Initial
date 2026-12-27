@@ -13,7 +13,12 @@ from app.services.search_service import SearXNGSearchAdapter, SearchProviderErro
 
 
 class StubAdapter:
+    calls: list[dict] = []
+
     def search(self, query: str, limit: int, region: str, language: str):
+        type(self).calls.append(
+            {"query": query, "limit": limit, "region": region, "language": language}
+        )
         return [
             {
                 "url": "https://example.com/iron-man",
@@ -38,6 +43,7 @@ class StubAnswerService:
 
 
 def test_search_is_saved_with_conversation(client: TestClient) -> None:
+    StubAdapter.calls = []
     created = client.post("/api/conversations", json={"title": "Iron Man research"})
     conversation_id = created.json()["id"]
     app.dependency_overrides[get_search_adapter] = lambda: StubAdapter()
@@ -45,10 +51,15 @@ def test_search_is_saved_with_conversation(client: TestClient) -> None:
 
     response = client.post(
         "/api/search",
-        json={"conversation_id": conversation_id, "query": "who acts in Iron Man"},
+        json={
+            "conversation_id": conversation_id,
+            "query": "who acts in Iron Man",
+            "language": "hi",
+        },
     )
 
     assert response.status_code == 201
+    assert StubAdapter.calls[-1]["language"] == "hi"
     body = response.json()
     assert body["query"] == "who acts in Iron Man"
     assert body["sources"][0]["url"] == "https://example.com/iron-man"
@@ -117,6 +128,7 @@ def test_answer_failure_preserves_real_search_results(client: TestClient) -> Non
 def test_searxng_adapter_validates_and_deduplicates_results() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.params["q"] == "Iron Man"
+        assert request.url.params["lang"] == "hi"
         assert request.url.params["format"] == "json"
         return httpx.Response(
             200,
@@ -133,13 +145,22 @@ def test_searxng_adapter_validates_and_deduplicates_results() -> None:
     adapter = SearXNGSearchAdapter(
         "http://searxng.test", transport=httpx.MockTransport(handler)
     )
-    results = adapter.search("Iron Man", limit=5)
+    results = adapter.search("Iron Man", limit=5, language="hi")
 
     assert [result["url"] for result in results] == [
         "https://example.com/story",
         "http://example.org/other",
     ]
     assert results[0]["title"] == "First"
+
+
+def test_search_rejects_unknown_language(client: TestClient) -> None:
+    response = client.post(
+        "/api/search",
+        json={"conversation_id": "conversation-1", "query": "test", "language": "fr"},
+    )
+
+    assert response.status_code == 422
 
 
 def test_search_provider_failure_is_safe(client: TestClient) -> None:

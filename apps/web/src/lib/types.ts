@@ -1,4 +1,5 @@
 export type Theme = "dark" | "light" | "system";
+export type SpeechLanguage = "en" | "hi";
 
 export interface AppSettings {
   theme: Theme;

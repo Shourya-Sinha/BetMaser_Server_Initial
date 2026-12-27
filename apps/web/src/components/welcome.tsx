@@ -9,13 +9,14 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import type { ConversationSummary } from "@/lib/types";
+import type { ConversationSummary, SpeechLanguage } from "@/lib/types";
 import type { VoiceSearchState } from "@/hooks/use-voice-search";
 import { formatDate } from "@/lib/utils";
 import { ProviderStatusPanel } from "@/components/provider-status";
 import { SearchStatusCheck } from "@/components/search-status";
 import { EdgeTtsStatusCheck } from "@/components/edge-tts-status";
 import { VoiceSearchButton } from "@/components/voice-search-button";
+import { SearchLanguageSelect } from "@/components/search-language-select";
 
 const suggestions = [
   "Compare local and cloud AI research workflows",
@@ -32,6 +33,8 @@ export function Welcome({
   busy,
   error,
   voice,
+  language = "en",
+  onLanguageChange = () => undefined,
 }: {
   query: string;
   onQueryChange: (value: string) => void;
@@ -41,6 +44,8 @@ export function Welcome({
   busy: boolean;
   error: string | null;
   voice: VoiceSearchState;
+  language?: SpeechLanguage;
+  onLanguageChange?: (language: SpeechLanguage) => void;
 }) {
   const reduceMotion = useReducedMotion();
   return (
@@ -64,6 +69,14 @@ export function Welcome({
           </p>
 
           <form onSubmit={onSubmit} className="mt-8">
+            <div className="mb-3 flex flex-wrap items-center gap-2 px-1">
+              <SearchLanguageSelect
+                label="Research language"
+                value={language}
+                onChange={onLanguageChange}
+              />
+              <span className="text-xs text-muted">Results and microphone language</span>
+            </div>
             <div className="flex flex-col gap-2 rounded-2xl border border-line bg-panel p-2 shadow-glow sm:flex-row sm:items-center">
               <input
                 value={query}
@@ -72,7 +85,7 @@ export function Welcome({
                 aria-label="Start a research workspace"
                 className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm text-ink placeholder:text-muted/70 focus:outline-none sm:text-base"
               />
-              <VoiceSearchButton voice={voice} busy={busy} showLabel />
+              <VoiceSearchButton voice={voice} busy={busy} showLabel language={language} />
               <button
                 type="submit"
                 disabled={busy}

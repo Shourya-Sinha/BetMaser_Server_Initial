@@ -134,7 +134,7 @@ class SearXNGSearchAdapter:
             "q": query,
             "format": "json",
             "limit": limit,
-            "language": language,
+            "lang": language,
         }
         if region:
             params["region"] = region

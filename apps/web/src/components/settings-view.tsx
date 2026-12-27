@@ -109,7 +109,7 @@ export function SettingsView({
 
         <section className="rounded-2xl border border-line bg-panel/60 p-5 sm:p-6">
           <h2 className="text-sm font-semibold text-ink">Voice & speech</h2>
-          <p className="mt-1 text-xs text-muted">Check the configured Edge TTS voice (Sonia neural by default) before using Speak on an answer.</p>
+          <p className="mt-1 text-xs text-muted">Check the selected Edge TTS voice before using English or Hindi playback. English uses Sonia by default; Hindi uses Swara. If a voice is unavailable, the check reports an error without fallback.</p>
           <div className="mt-5">
             <EdgeTtsStatusCheck />
           </div>

@@ -120,9 +120,36 @@ describe("AppShell search flow", () => {
       });
     });
     await waitFor(() => {
-      expect(api.searchWebStream).toHaveBeenCalledWith(conversation.id, message.content, expect.any(Function));
+      expect(api.searchWebStream).toHaveBeenCalledWith(conversation.id, message.content, expect.any(Function), undefined, "en");
     });
     expect(api.createConversation).not.toHaveBeenCalled();
+    queryClient.clear();
+  });
+
+  it("sends the selected Hindi language with a search", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppShell />
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText("Existing research");
+    fireEvent.change(screen.getByLabelText("Search language"), { target: { value: "hi" } });
+    fireEvent.change(screen.getByLabelText("Research query"), {
+      target: { value: "यह प्रश्न हिंदी में है" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Submit research query" }));
+
+    await waitFor(() => {
+      expect(api.searchWebStream).toHaveBeenCalledWith(
+        conversation.id,
+        "यह प्रश्न हिंदी में है",
+        expect.any(Function),
+        undefined,
+        "hi",
+      );
+    });
     queryClient.clear();
   });
 

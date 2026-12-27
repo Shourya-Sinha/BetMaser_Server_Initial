@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { SpeechLanguage } from "@/lib/types";
 
 interface RecognitionAlternative {
   transcript: string;
@@ -60,6 +61,7 @@ interface VoiceSearchOptions {
   onQueryChange: (value: string) => void;
   onSearch: (value: string) => void;
   disabled?: boolean;
+  language?: SpeechLanguage;
 }
 
 function recognitionErrorMessage(error: string): string {
@@ -88,6 +90,7 @@ export function useVoiceSearch({
   onQueryChange,
   onSearch,
   disabled = false,
+  language = "en",
 }: VoiceSearchOptions): VoiceSearchState {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
@@ -99,6 +102,7 @@ export function useVoiceSearch({
   const onQueryChangeRef = useRef(onQueryChange);
   const onSearchRef = useRef(onSearch);
   const disabledRef = useRef(disabled);
+  const languageRef = useRef(language);
 
   useEffect(() => {
     onQueryChangeRef.current = onQueryChange;
@@ -143,6 +147,12 @@ export function useVoiceSearch({
   }, []);
 
   useEffect(() => {
+    languageRef.current = language;
+    // A recognition session must not continue with the previous language.
+    if (recognitionRef.current) stop();
+  }, [language, stop]);
+
+  useEffect(() => {
     if (disabled && recognitionRef.current) stop();
   }, [disabled, stop]);
 
@@ -161,7 +171,7 @@ export function useVoiceSearch({
     listeningRef.current = false;
     submittedRef.current = false;
     setError(null);
-    recognition.lang = navigator.language || "en-IN";
+    recognition.lang = languageRef.current === "hi" ? "hi-IN" : "en-IN";
     recognition.continuous = false;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;

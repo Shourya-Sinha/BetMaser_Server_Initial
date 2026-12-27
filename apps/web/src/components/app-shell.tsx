@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
-import type { AppSettings, Conversation, ConversationSummary, SearchProgressEvent, WebSource } from "@/lib/types";
+import type { AppSettings, Conversation, ConversationSummary, SearchProgressEvent, SpeechLanguage, WebSource } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/stores/ui-store";
 import { ConversationView } from "@/components/conversation-view";
@@ -67,6 +67,7 @@ export function AppShell() {
   const setActiveConversationId = useUIStore((state) => state.setActiveConversationId);
 
   const [query, setQuery] = useState("");
+  const [searchLanguage, setSearchLanguage] = useState<SpeechLanguage>("en");
   const [actionError, setActionError] = useState<string | null>(null);
   const [selectedSource, setSelectedSource] = useState<WebSource | null>(null);
   const [searchProgress, setSearchProgress] = useState<{
@@ -133,27 +134,33 @@ export function AppShell() {
   });
 
   const searchMutation = useMutation({
-    mutationFn: ({ conversationId, query }: { conversationId: string; query: string }) => {
+    mutationFn: ({ conversationId, query, language }: { conversationId: string; query: string; language: SpeechLanguage }) => {
       setSearchProgress({
         conversationId,
         event: { stage: "search_started", message: "Starting online search…" },
       });
-      return api.searchWebStream(conversationId, query, (event) => {
-        setSearchProgress({ conversationId, event });
-        const search = event.search;
-        if (search) {
-          queryClient.setQueryData<Conversation>(["conversation", conversationId], (current) => {
-            if (!current) return current;
-            return {
-              ...current,
-              searches: [
-                ...current.searches.filter((item) => item.id !== search.id),
-                search,
-              ],
-            };
-          });
-        }
-      });
+      return api.searchWebStream(
+        conversationId,
+        query,
+        (event) => {
+          setSearchProgress({ conversationId, event });
+          const search = event.search;
+          if (search) {
+            queryClient.setQueryData<Conversation>(["conversation", conversationId], (current) => {
+              if (!current) return current;
+              return {
+                ...current,
+                searches: [
+                  ...current.searches.filter((item) => item.id !== search.id),
+                  search,
+                ],
+              };
+            });
+          }
+        },
+        undefined,
+        language,
+      );
     },
     onSuccess: (_, { conversationId }) => {
       setSearchProgress(null);
@@ -214,6 +221,7 @@ export function AppShell() {
   function submitQuery(rawQuery: string) {
     if (createConversationMutation.isPending || searchMutation.isPending || addNoteMutation.isPending) return;
     const title = rawQuery.trim();
+    const language = searchLanguage;
     if (!title) {
       setActionError("Enter a question or research topic first.");
       return;
@@ -223,7 +231,7 @@ export function AppShell() {
         { id: activeConversationId, content: title },
         {
           onSuccess: () => {
-            searchMutation.mutate({ conversationId: activeConversationId, query: title });
+            searchMutation.mutate({ conversationId: activeConversationId, query: title, language });
             setQuery("");
           },
         },
@@ -232,7 +240,7 @@ export function AppShell() {
     }
     createConversationMutation.mutate(title, {
       onSuccess: (conversation) => {
-        searchMutation.mutate({ conversationId: conversation.id, query: title });
+        searchMutation.mutate({ conversationId: conversation.id, query: title, language });
         setQuery("");
       },
     });
@@ -247,6 +255,7 @@ export function AppShell() {
     onQueryChange: setQuery,
     onSearch: submitQuery,
     disabled: createConversationMutation.isPending || searchMutation.isPending || addNoteMutation.isPending,
+    language: searchLanguage,
   });
 
   function handleNavigate(id: string) {
@@ -355,6 +364,8 @@ export function AppShell() {
           busy={createConversationMutation.isPending || searchMutation.isPending}
           error={actionError ?? (conversationsQuery.error ? errorMessage(conversationsQuery.error) : null)}
           voice={voiceSearch}
+          language={searchLanguage}
+          onLanguageChange={setSearchLanguage}
         />
       );
     }
@@ -384,6 +395,8 @@ export function AppShell() {
           researchPanelOpen={researchPanelOpen}
           busy={createConversationMutation.isPending || searchMutation.isPending || addNoteMutation.isPending}
           voice={voiceSearch}
+          language={searchLanguage}
+          onLanguageChange={setSearchLanguage}
         />
         {voiceSearch.error && (
           <div role="alert" className="mx-4 mt-3 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-500">{voiceSearch.error}</div>
