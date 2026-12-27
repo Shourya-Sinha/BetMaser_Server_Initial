@@ -22,6 +22,7 @@ import { TopBar } from "@/components/top-bar";
 import { ResearchPanel, FutureView } from "@/components/workspace-views";
 import { SourceReader } from "@/components/source-reader";
 import { Welcome } from "@/components/welcome";
+import { useVoiceSearch } from "@/hooks/use-voice-search";
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "The request could not be completed.";
@@ -210,9 +211,9 @@ export function AppShell() {
     onError: (error) => setActionError(errorMessage(error)),
   });
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    const title = query.trim();
+  function submitQuery(rawQuery: string) {
+    if (createConversationMutation.isPending || searchMutation.isPending || addNoteMutation.isPending) return;
+    const title = rawQuery.trim();
     if (!title) {
       setActionError("Enter a question or research topic first.");
       return;
@@ -236,6 +237,17 @@ export function AppShell() {
       },
     });
   }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    submitQuery(query);
+  }
+
+  const voiceSearch = useVoiceSearch({
+    onQueryChange: setQuery,
+    onSearch: submitQuery,
+    disabled: createConversationMutation.isPending || searchMutation.isPending || addNoteMutation.isPending,
+  });
 
   function handleNavigate(id: string) {
     setActionError(null);
@@ -342,6 +354,7 @@ export function AppShell() {
           onOpenConversation={handleOpenConversation}
           busy={createConversationMutation.isPending || searchMutation.isPending}
           error={actionError ?? (conversationsQuery.error ? errorMessage(conversationsQuery.error) : null)}
+          voice={voiceSearch}
         />
       );
     }
@@ -370,7 +383,11 @@ export function AppShell() {
           onToggleResearchPanel={toggleResearchPanel}
           researchPanelOpen={researchPanelOpen}
           busy={createConversationMutation.isPending || searchMutation.isPending || addNoteMutation.isPending}
+          voice={voiceSearch}
         />
+        {voiceSearch.error && (
+          <div role="alert" className="mx-4 mt-3 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-500">{voiceSearch.error}</div>
+        )}
         <div className="flex flex-col xl:flex-row">
           <main className="min-w-0 flex-1 pb-24 lg:pb-0">
             {actionError && activeSection !== "search" && activeSection !== "settings" && (

@@ -43,6 +43,30 @@ describe("API client", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/search/status", expect.objectContaining({ headers: {} }));
   });
 
+  it("checks Edge TTS health through the same-origin backend proxy", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ status: "ok", available: true, voice: "en-IN-SoniaNeural" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api.checkEdgeTtsHealth()).resolves.toEqual({ status: "ok", available: true, voice: "en-IN-SoniaNeural" });
+    expect(fetchMock).toHaveBeenCalledWith("/api/tts/health", expect.objectContaining({ headers: {} }));
+  });
+
+  it("requests answer audio as a same-origin MP3 blob", async () => {
+    const audio = new Blob(["audio"], { type: "audio/mpeg" });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, blob: async () => audio });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api.synthesizeSpeech("Hello")).resolves.toBe(audio);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/tts/synthesize",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ text: "Hello" }) }),
+    );
+  });
+
   it("posts a web search with its conversation context", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

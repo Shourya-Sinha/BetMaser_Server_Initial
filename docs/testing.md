@@ -9,7 +9,7 @@ cd backend
 ../.venv/bin/pytest
 ```
 
-The suite covers health checks, settings defaults and validation, conversation lifecycle, messages, pinning, deletion, web-search persistence, streaming progress stages, result validation/deduplication, Ollama/Gemini/OpenAI-compatible provider adapters, lazy automatic cloud model discovery, free/zero-cost pricing and free-marker selection, rejection of paid/unknown-price and non-chat models, explicit model overrides, router fallback after expected and unexpected provider errors, citation validation, saved answers, safe source reading and SSRF redirect checks, invalid provider responses, safe provider failure, provider status authentication/error mapping, read-only automatic catalog checks, SearXNG JSON health probes and disabled/error states, and Ollama installed/loaded/usage reporting. Ollama chat requests include the configured negative keep-alive value, and a router regression test verifies one empty preload followed by retained generation requests. Automatic-mode tests use mocked catalogs and never claim real account quota or availability.
+The suite covers health checks, settings defaults and validation, conversation lifecycle, messages, pinning, deletion, web-search persistence, streaming progress stages, result validation/deduplication, Ollama/Gemini/OpenAI-compatible provider adapters, lazy automatic cloud model discovery, free/zero-cost pricing and free-marker selection, rejection of paid/unknown-price and non-chat models, explicit model overrides, all-cloud quota-exhaustion fallback to local Ollama, router fallback after expected and unexpected provider errors, citation validation, saved answers, safe source reading and SSRF redirect checks, invalid provider responses, safe provider failure, provider status authentication/error mapping, read-only automatic catalog checks, SearXNG JSON health probes and disabled/error states, and Ollama installed/loaded/usage reporting. Ollama chat requests include the configured negative keep-alive value, and a router regression test verifies one empty preload followed by retained generation requests. Automatic-mode tests use mocked catalogs and never claim real account quota or availability. Speech tests mock Edge TTS and cover Sonia voice selection, health failures, MP3 chunk collection, blank input, and empty audio responses.
 
 ### Frontend
 
@@ -21,7 +21,7 @@ npm run lint
 npm run build
 ```
 
-The suite covers UI-state transitions, same-origin API/error behavior, provider status badges and refresh/retry states, automatic free-first model labels and quota caveats, Ollama memory/VRAM details, manual SearXNG check-button states and errors, search request payloads, streaming progress parsing, visible backend stage messages, active-chat submission routing, in-app source reader loading and errors, clickable answer citations, and sidebar tooltip behavior. The production build also runs Next.js type and lint checks.
+The suite covers UI-state transitions, same-origin API/error behavior, provider status badges and refresh/retry states, automatic free-first model labels and quota caveats, Ollama memory/VRAM details, manual SearXNG check-button states and errors, search request payloads, streaming progress parsing, visible backend stage messages, active-chat submission routing, in-app source reader loading and errors, clickable answer citations, on-demand speech playback/cancellation and errors, browser microphone interim/final transcripts and permission errors, same-origin Edge TTS API calls, and sidebar tooltip behavior. The production build also runs Next.js type and lint checks.
 
 ### Migration smoke test
 
@@ -55,7 +55,7 @@ The following tests must be added and run before calling the complete product fi
 2. Current-events answer based on live results.
 3. Bounded deep-research report with sources.
 4. Simulated provider HTTP 429 triggers an eligible fallback.
-5. Exhausted cloud providers trigger Ollama automatically.
+5. Exhausted cloud providers—including HTTP 429 responses after automatic free-model discovery—trigger the configured local Ollama model automatically without starting another Ollama server.
 6. Offline local Ollama chat works when models are installed.
 7. PDF upload, extraction, and document-grounded answers.
 8. Multiple research tabs retain independent state.

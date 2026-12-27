@@ -60,6 +60,14 @@ export interface SearchStatus {
   result_count: number | null;
 }
 
+export interface EdgeTtsHealth {
+  status: string;
+  available: boolean;
+  voice: string;
+  message: string;
+  checked_at: string;
+}
+
 export interface Message {
   id: number;
   role: "user" | "assistant" | "system";

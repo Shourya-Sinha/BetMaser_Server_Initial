@@ -2,6 +2,7 @@ import type {
   AppSettings,
   Conversation,
   ConversationSummary,
+  EdgeTtsHealth,
   Message,
   ProviderStatus,
   SearchProgressEvent,
@@ -35,6 +36,19 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) throw await errorFromResponse(response);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+async function synthesizeSpeech(text: string, signal?: AbortSignal): Promise<Blob> {
+  const response = await fetch(`${API_ROOT}/tts/synthesize`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+    signal,
+  });
+  if (!response.ok) throw await errorFromResponse(response);
+  const audio = await response.blob();
+  if (!audio.size) throw new Error("The speech service returned an empty audio file.");
+  return audio;
 }
 
 async function searchStream(
@@ -102,6 +116,8 @@ export const api = {
   getSettings: () => request<AppSettings>("/settings"),
   getProviderStatus: () => request<ProviderStatus[]>("/providers/status"),
   checkSearchStatus: () => request<SearchStatus>("/search/status"),
+  checkEdgeTtsHealth: () => request<EdgeTtsHealth>("/tts/health"),
+  synthesizeSpeech,
   updateSettings: (changes: Partial<AppSettings>) =>
     request<AppSettings>("/settings", {
       method: "PATCH",

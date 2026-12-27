@@ -1,7 +1,9 @@
 "use client";
 
 import { ArrowUpRight, Menu, Plus, Search, ShieldCheck, SlidersHorizontal, Zap } from "lucide-react";
+import type { VoiceSearchState } from "@/hooks/use-voice-search";
 import { cn } from "@/lib/utils";
+import { VoiceSearchButton } from "@/components/voice-search-button";
 
 export function TopBar({
   query,
@@ -12,6 +14,7 @@ export function TopBar({
   onToggleResearchPanel,
   researchPanelOpen,
   busy,
+  voice,
 }: {
   query: string;
   onQueryChange: (value: string) => void;
@@ -21,6 +24,7 @@ export function TopBar({
   onToggleResearchPanel: () => void;
   researchPanelOpen: boolean;
   busy: boolean;
+  voice: VoiceSearchState;
 }) {
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-surface/85 backdrop-blur-xl">
@@ -40,8 +44,11 @@ export function TopBar({
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder="Ask a question or name a research space…"
             aria-label="Research query"
-            className="h-10 w-full rounded-xl border border-line bg-panel/80 pl-10 pr-11 text-sm text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none"
+            className="h-10 w-full rounded-xl border border-line bg-panel/80 pl-10 pr-20 text-sm text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none"
           />
+          <div className="absolute right-10 top-1/2 -translate-y-1/2">
+            <VoiceSearchButton voice={voice} busy={busy} className="h-7 w-7 !p-0" />
+          </div>
           <button
             type="submit"
             disabled={busy}

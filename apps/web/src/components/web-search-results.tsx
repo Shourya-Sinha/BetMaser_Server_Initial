@@ -3,6 +3,7 @@
 import { AlertCircle, BookOpen, Globe, Search, Sparkles } from "lucide-react";
 import type { SearchProgressEvent, WebSearch, WebSource } from "@/lib/types";
 import { SearchProgress } from "@/components/search-progress";
+import { AnswerSpeechControls } from "@/components/answer-speech-controls";
 
 function AnswerText({
   content,
@@ -88,6 +89,7 @@ export function WebSearchResults({
           <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-ink">
             <AnswerText content={latest.answer.content} sources={latest.sources} onOpenSource={onOpenSource} />
           </p>
+          <AnswerSpeechControls key={latest.id} text={latest.answer.content} />
           <p className="mt-3 text-[11px] leading-5 text-muted">Generated from retrieved excerpts. Citation numbers open the source inside NOVA AI.</p>
         </article>
       ) : latest.answer_error ? (
