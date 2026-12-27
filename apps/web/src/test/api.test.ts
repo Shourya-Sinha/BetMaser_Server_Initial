@@ -31,6 +31,18 @@ describe("API client", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/providers/status", expect.objectContaining({ headers: {} }));
   });
 
+  it("checks SearXNG through the same-origin backend proxy", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ status: "connected" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api.checkSearchStatus()).resolves.toEqual({ status: "connected" });
+    expect(fetchMock).toHaveBeenCalledWith("/api/search/status", expect.objectContaining({ headers: {} }));
+  });
+
   it("posts a web search with its conversation context", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

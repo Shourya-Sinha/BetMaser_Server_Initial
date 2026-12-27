@@ -5,6 +5,7 @@ import type {
   Message,
   ProviderStatus,
   SearchProgressEvent,
+  SearchStatus,
   SourceContent,
   WebSearch,
 } from "@/lib/types";
@@ -100,6 +101,7 @@ async function searchStream(
 export const api = {
   getSettings: () => request<AppSettings>("/settings"),
   getProviderStatus: () => request<ProviderStatus[]>("/providers/status"),
+  checkSearchStatus: () => request<SearchStatus>("/search/status"),
   updateSettings: (changes: Partial<AppSettings>) =>
     request<AppSettings>("/settings", {
       method: "PATCH",

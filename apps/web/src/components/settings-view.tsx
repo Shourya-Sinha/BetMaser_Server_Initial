@@ -5,6 +5,7 @@ import { Check, Monitor, Moon, Save, ShieldCheck, Sun } from "lucide-react";
 import type { AppSettings, Theme } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ProviderStatusPanel } from "@/components/provider-status";
+import { SearchStatusCheck } from "@/components/search-status";
 
 function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
   return (
@@ -99,6 +100,9 @@ export function SettingsView({
               <input value={draft.default_model} onChange={(event) => update("default_model", event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink focus:border-accent focus:outline-none" />
               <span className="mt-2 block text-[11px] font-normal text-muted">Applies to the local Ollama provider. Leave auto to use the backend-configured model. Cloud credentials are read only from backend environment variables.</span>
             </label>
+          </div>
+          <div className="mt-5">
+            <SearchStatusCheck />
           </div>
         </section>
       </div>

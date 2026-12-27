@@ -59,6 +59,13 @@ If no provider is available, or a provider returns an unverified answer, NOVA AI
 
 The welcome workspace and Settings show Groq, Gemini, OpenRouter, Cerebras, and local Ollama badges. `GET /api/providers/status` performs bounded, backend-only read-only checks: cloud providers use their model-list endpoints to verify reachability and API-key acceptance, while Ollama checks `/api/tags` and `/api/ps` for installed/loaded models, memory, VRAM, and expiry. The checks never generate an answer or return API keys. HTTP 429 is shown as a rate/quota limit; a successful check does not claim that quota remains. Use Refresh after changing provider settings or Ollama state.
 
+### Windows and Docker troubleshooting
+
+- **Cloud badge says “Not configured”:** the backend is missing either the API key or the model name, not necessarily because the key is invalid. Set both `GROQ_API_KEY` and `GROQ_MODEL`, both `GEMINI_API_KEY` and `GEMINI_MODEL`, and both `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` (plus the Cerebras pair if used). Enable **Allow cloud AI usage** in Settings and save. After editing `.env`, recreate the backend with `docker compose up -d --force-recreate backend` (or restart a directly running Uvicorn process).
+- **Ollama is running but the badge is not connected:** `ollama ps` with no rows means no model is currently loaded; it does not mean Ollama is offline. `/api/tags` confirms installed models. Choose an installed chat-capable model for `OLLAMA_MODEL`; an embedding-only model may not be suitable for summarization. The `ollama serve` bind error means another Ollama server already owns port 11434—do not start a second server. If changing the listener is necessary, restart the existing Ollama server once with `OLLAMA_HOST=0.0.0.0:11434`, then keep that one server running.
+- **NOVA AI runs in Docker and Ollama runs natively on Windows:** set `OLLAMA_BASE_URL=http://host.docker.internal:11434`. The Windows Ollama listener must be reachable through the Docker host gateway (for example, `0.0.0.0:11434` with appropriate firewall controls); `127.0.0.1` inside the backend container is not the Windows host. For a directly running backend on the same Windows machine, use `http://127.0.0.1:11434` instead.
+- **SearXNG check:** use the **Check SearXNG** button in the welcome workspace or Settings. In Compose, set `SEARXNG_BASE_URL=http://searxng:8080`; for a direct backend, use `http://127.0.0.1:8080`. The button performs one read-only JSON search probe, does not save results, and does not generate an AI answer. “No results” means SearXNG responded but its upstream engines returned none.
+
 ### In-app source reader
 
 Selecting a result card or citation opens readable page text inside NOVA AI instead of requiring another browser. During research, the UI shows real backend stages for online search, citation preparation, AI summarization, and the final answer. The backend fetches only saved HTTP/HTTPS sources, blocks private-network addresses and unsafe redirects, limits response size, and removes scripts and embedded content. Some websites block automated reading; in that case NOVA AI shows a safe error and an in-app retry action instead of opening an external browser.
@@ -118,7 +125,8 @@ The API documentation is available at `http://localhost:8000/api/docs` when the 
 - Persistent local settings and privacy preferences.
 - Research workspaces with local notes, pinning, searchable history, and confirmed deletion.
 - Health, settings, conversation, and web-search API endpoints with OpenAPI schemas.
-- Real SearXNG result retrieval with URL validation, deduplication, and saved source links.
+- Real SearXNG result retrieval with URL validation, deduplication, and saved source links, plus a manual SearXNG health-check button.
+- Provider connection badges for cloud models and local Ollama, including configuration and quota-limit diagnostics.
 - Backend model routing with Ollama/cloud fallback, saved answers, and validated clickable citations.
 - Hover and keyboard-focus descriptions for every sidebar destination.
 - SQLite migrations and PostgreSQL-ready database URLs.

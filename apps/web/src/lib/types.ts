@@ -40,6 +40,25 @@ export interface ProviderStatus {
   expires_at: string | null;
 }
 
+export type SearchConnectionStatus =
+  | "connected"
+  | "no_results"
+  | "disabled"
+  | "not_configured"
+  | "unavailable"
+  | "unauthorized"
+  | "rate_limited"
+  | "invalid_response";
+
+export interface SearchStatus {
+  provider: string;
+  status: SearchConnectionStatus;
+  enabled: boolean;
+  message: string;
+  checked_at: string;
+  result_count: number | null;
+}
+
 export interface Message {
   id: number;
   role: "user" | "assistant" | "system";

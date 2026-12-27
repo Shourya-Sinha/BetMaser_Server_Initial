@@ -22,7 +22,7 @@ const statusPresentation: Record<
     className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-500",
   },
   not_configured: {
-    label: "Not connected",
+    label: "Not configured",
     className: "border-line bg-panel text-muted",
   },
   not_enabled: {
@@ -30,7 +30,7 @@ const statusPresentation: Record<
     className: "border-line bg-panel text-muted",
   },
   unavailable: {
-    label: "Not connected",
+    label: "Not reachable",
     className: "border-red-500/25 bg-red-500/10 text-red-500",
   },
   unauthorized: {
@@ -50,7 +50,7 @@ const statusPresentation: Record<
     className: "border-amber-500/30 bg-amber-500/10 text-amber-500",
   },
   invalid_response: {
-    label: "Not connected",
+    label: "Invalid response",
     className: "border-red-500/25 bg-red-500/10 text-red-500",
   },
 };
@@ -77,7 +77,7 @@ function ProviderBadge({ provider, detailed }: { provider: ProviderStatus; detai
       title={provider.message}
       className={cn(
         "rounded-xl border",
-        detailed ? "p-4" : "inline-flex items-center gap-2 px-3 py-2",
+        detailed ? "p-4" : "inline-flex flex-col items-start gap-1.5 px-3 py-2",
         presentation.className,
       )}
     >
@@ -92,6 +92,9 @@ function ProviderBadge({ provider, detailed }: { provider: ProviderStatus; detai
           {presentation.label}
         </span>
       </div>
+      {!detailed && provider.status !== "connected" && (
+        <p className="max-w-72 text-[11px] leading-4 text-muted">{provider.message}</p>
+      )}
       {detailed && (
         <div className="mt-3 space-y-1.5">
           <p className="text-xs leading-5 text-muted">{provider.message}</p>
