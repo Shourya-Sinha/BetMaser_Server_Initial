@@ -427,6 +427,8 @@ class ModelRouter:
                 validate_citations(response.content, source_count)
                 return response
             except (ProviderError, CitationError) as exc:
+                # HTTP 429/quota exhaustion is a ProviderError; try the next provider,
+                # with the configured local Ollama provider remaining the final fallback.
                 last_error = exc
                 message = str(exc)
                 if message and message not in error_messages:

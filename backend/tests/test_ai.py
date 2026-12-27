@@ -446,3 +446,78 @@ def test_automatic_no_free_model_falls_back_without_paid_chat(
     )
 
     assert response.provider == "ollama"
+
+
+def test_all_cloud_free_quota_exhaustion_falls_back_to_ollama(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    configuration = Settings(
+        _env_file=None,
+        ai_provider_priority="groq,gemini,ollama",
+        groq_api_key="groq-key",
+        groq_model="",
+        groq_base_url="https://groq.test/v1",
+        gemini_api_key="gemini-key",
+        gemini_model="",
+        gemini_base_url="https://gemini.test/v1beta",
+        ollama_base_url="http://ollama.test",
+        ollama_model="local-model",
+        ollama_keep_alive=0,
+    )
+    monkeypatch.setattr("app.services.ai_service.get_app_settings", lambda: configuration)
+    requests: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append((request.method, request.url.path))
+        if request.url.host == "groq.test":
+            if request.method == "GET":
+                return httpx.Response(
+                    200, json={"data": [{"id": "groq-free", "free": True}]}
+                )
+            if request.method == "POST":
+                return httpx.Response(429, json={"error": "quota exhausted"})
+        if request.url.host == "gemini.test":
+            if request.method == "GET":
+                return httpx.Response(
+                    200,
+                    json={
+                        "models": [
+                            {
+                                "name": "models/gemini-free",
+                                "free": True,
+                                "supportedGenerationMethods": ["generateContent"],
+                            }
+                        ]
+                    },
+                )
+            if request.method == "POST":
+                return httpx.Response(429, json={"error": "quota exhausted"})
+        if request.url.host == "ollama.test":
+            assert request.method == "POST"
+            return httpx.Response(
+                200,
+                json={
+                    "model": "local-model",
+                    "message": {"content": "Local quota fallback [1]"},
+                },
+            )
+        raise AssertionError(f"Unexpected request: {request.method} {request.url}")
+
+    service = create_answer_service(
+        SettingsRead(cloud_usage_permission=True),
+        transport=httpx.MockTransport(handler),
+    )
+    response = service.generate(
+        "question",
+        [{"title": "Source", "url": "https://example.com", "snippet": "Evidence"}],
+    )
+
+    assert response.provider == "ollama"
+    assert response.model == "local-model"
+    assert requests == [
+        ("GET", "/v1/models"),
+        ("POST", "/v1/chat/completions"),
+        ("GET", "/v1beta/models"),
+        ("POST", "/v1beta/models/gemini-free:generateContent"),
+        ("POST", "/api/chat"),
+    ]

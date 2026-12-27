@@ -10,9 +10,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { ConversationSummary } from "@/lib/types";
+import type { VoiceSearchState } from "@/hooks/use-voice-search";
 import { formatDate } from "@/lib/utils";
 import { ProviderStatusPanel } from "@/components/provider-status";
 import { SearchStatusCheck } from "@/components/search-status";
+import { EdgeTtsStatusCheck } from "@/components/edge-tts-status";
+import { VoiceSearchButton } from "@/components/voice-search-button";
 
 const suggestions = [
   "Compare local and cloud AI research workflows",
@@ -28,6 +31,7 @@ export function Welcome({
   onOpenConversation,
   busy,
   error,
+  voice,
 }: {
   query: string;
   onQueryChange: (value: string) => void;
@@ -36,6 +40,7 @@ export function Welcome({
   onOpenConversation: (id: string) => void;
   busy: boolean;
   error: string | null;
+  voice: VoiceSearchState;
 }) {
   const reduceMotion = useReducedMotion();
   return (
@@ -67,6 +72,7 @@ export function Welcome({
                 aria-label="Start a research workspace"
                 className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm text-ink placeholder:text-muted/70 focus:outline-none sm:text-base"
               />
+              <VoiceSearchButton voice={voice} busy={busy} showLabel />
               <button
                 type="submit"
                 disabled={busy}
@@ -77,6 +83,8 @@ export function Welcome({
               </button>
             </div>
             {error && <p role="alert" className="mt-2 px-2 text-sm text-red-500">{error}</p>}
+            {voice.listening && <p role="status" className="mt-2 px-2 text-xs text-accent">Listening… speak your question and it will search automatically.</p>}
+            {!voice.supported && <p className="mt-2 px-2 text-xs text-muted">Voice search is unavailable in this browser. You can still type your question.</p>}
           </form>
 
           <div className="mt-5 flex flex-wrap gap-2">
@@ -94,6 +102,7 @@ export function Welcome({
           <div className="mt-8 space-y-4">
             <ProviderStatusPanel />
             <SearchStatusCheck compact />
+            <EdgeTtsStatusCheck compact />
           </div>
         </div>
       </section>

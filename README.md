@@ -26,6 +26,12 @@ SQLite data is stored in the `nova_data` Docker volume. To stop the application,
 
 The main search box now retrieves real web results through a configurable SearXNG server and saves the returned sources with the research workspace. Each result links to its original page. The app does not invent results or present an answer when no model provider is connected.
 
+### Voice input and spoken answers
+
+The welcome and top search boxes include a microphone button when the browser supports `SpeechRecognition` (including the `webkitSpeechRecognition` variant). Interim dictation appears in the existing query field; a final transcript is submitted through the same conversation/search flow as typed input. Microphone access requires browser permission, and unsupported browsers or permission errors leave typed search available. Recognition is handled by the browser rather than a NOVA AI microphone endpoint.
+
+**Speak** on a completed generated answer requests MP3 audio from the backend using Edge TTS and the default `en-IN-SoniaNeural` voice. **Stop/Cancel** stops playback or cancels a pending request. **Check Edge TTS** in the welcome workspace or Settings performs a read-only voice-catalog health check; it does not generate speech or verify model quota. Edge TTS requires outbound network access to Microsoft's speech service. The voice and timeout can be configured with `EDGE_TTS_VOICE` and `EDGE_TTS_TIMEOUT_SECONDS` in the backend environment.
+
 ### Docker search profile
 
 1. In `.env`, set `SEARXNG_SECRET` to a long random value and set `SEARXNG_BASE_URL=http://searxng:8080` for container-to-container communication.
@@ -43,7 +49,7 @@ For a non-Docker installation, run SearXNG separately, set the backend's `SEARXN
 
 ## Answers and model providers
 
-Answers are generated from the retrieved search excerpts, not from invented citations. The backend router tries eligible providers in its configured order and finishes with Ollama. Every accepted answer must contain valid citation markers tied to the retrieved source list; otherwise the app preserves the search results and shows an answer-unavailable message.
+Answers are generated from the retrieved search excerpts, not from invented citations. The backend router tries eligible providers in its configured order and finishes with Ollama. When a cloud provider returns HTTP 429 or another quota-exhaustion response, the router tries the remaining providers and then automatically uses the configured local Ollama model; it does not start another Ollama server. Every accepted answer must contain valid citation markers tied to the retrieved source list; otherwise the app preserves the search results and shows an answer-unavailable message. If the local fallback is also unavailable or its model is missing, the app retains the real SearXNG results and reports that the answer is unavailable.
 
 ### Local Ollama
 
