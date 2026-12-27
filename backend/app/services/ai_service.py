@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 
+import httpx
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings as AppConfiguration, get_settings as get_app_settings
@@ -17,6 +18,7 @@ from app.services.ai_providers import (
     OpenAICompatibleProvider,
     ProviderError,
 )
+from app.services.model_catalog import ModelCatalogError, fetch_free_cloud_model
 
 
 def build_research_messages(query: str, results: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -60,31 +62,67 @@ class AnswerService:
         )
 
 
-def _cloud_provider(name: str, configuration: AppConfiguration):
-    api_key = getattr(configuration, f"{name}_api_key", "")
-    model = getattr(configuration, f"{name}_model", "")
+def _automatic_model_resolver(
+    name: str,
+    base_url: str,
+    api_key: str,
+    transport: httpx.BaseTransport | None,
+) -> Callable[[], str]:
+    def resolve() -> str:
+        try:
+            return fetch_free_cloud_model(
+                name, base_url, api_key, transport=transport
+            )
+        except ModelCatalogError as exc:
+            raise ProviderError(str(exc)) from exc
+
+    return resolve
+
+
+def _cloud_provider(
+    name: str,
+    configuration: AppConfiguration,
+    transport: httpx.BaseTransport | None = None,
+):
+    api_key = (getattr(configuration, f"{name}_api_key", "") or "").strip()
+    model = (getattr(configuration, f"{name}_model", "") or "").strip()
     if not api_key and not model:
         return None
     if not api_key:
         raise ProviderError(f"The {name} API key is not configured.")
-    if not model:
-        raise ProviderError(f"The {name} model is not configured.")
+    base_url = (getattr(configuration, f"{name}_base_url", "") or "").strip()
+    if not base_url:
+        raise ProviderError(f"The {name} base URL is not configured.")
+
+    model_resolver = (
+        None
+        if model
+        else _automatic_model_resolver(name, base_url, api_key, transport)
+    )
+
     if name == "gemini":
         return GeminiProvider(
             api_key=api_key,
             model=model,
-            base_url=getattr(configuration, "gemini_base_url"),
+            base_url=base_url,
             timeout_seconds=configuration.gemini_timeout_seconds,
+            transport=transport,
+            model_resolver=model_resolver,
         )
     return OpenAICompatibleProvider(
         name=name,
         api_key=api_key,
         model=model,
-        base_url=getattr(configuration, f"{name}_base_url"),
+        base_url=base_url,
+        transport=transport,
+        model_resolver=model_resolver,
     )
 
 
-def create_answer_service(workspace_settings: SettingsRead) -> AnswerService:
+def create_answer_service(
+    workspace_settings: SettingsRead,
+    transport: httpx.BaseTransport | None = None,
+) -> AnswerService:
     configuration = get_app_settings()
     providers = []
     configuration_errors: list[str] = []
@@ -95,7 +133,7 @@ def create_answer_service(workspace_settings: SettingsRead) -> AnswerService:
                 continue
             seen.add(name)
             try:
-                provider = _cloud_provider(name, configuration)
+                provider = _cloud_provider(name, configuration, transport=transport)
             except ProviderError as exc:
                 configuration_errors.append(str(exc))
                 continue
@@ -115,6 +153,7 @@ def create_answer_service(workspace_settings: SettingsRead) -> AnswerService:
                 configuration.ollama_base_url,
                 ollama_model,
                 configuration.ollama_timeout_seconds,
+                transport=transport,
                 keep_alive=configuration.ollama_keep_alive,
             )
         )

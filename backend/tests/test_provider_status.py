@@ -304,3 +304,150 @@ def test_provider_status_endpoint_returns_list_without_credentials(
     assert next(item for item in payload if item["name"] == "groq")["status"] == "connected"
     assert "endpoint-secret" not in response.text
     assert json.dumps(payload).find("endpoint-secret") == -1
+
+
+@pytest.mark.asyncio
+async def test_automatic_cloud_status_selects_free_model_without_generation() -> None:
+    settings = configuration(
+        groq_api_key="automatic-secret",
+        groq_model="",
+        groq_base_url="https://groq.test/v1",
+    )
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        assert request.method == "GET"
+        assert request.url.path == "/v1/models"
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"id": "paid-chat", "pricing": {"prompt": "1", "completion": "1"}},
+                    {"id": "free-chat", "free": True},
+                ]
+            },
+        )
+
+    statuses = await check_provider_connections(
+        settings, workspace(), transport=httpx.MockTransport(handler)
+    )
+    status = next(item for item in statuses if item.name == "groq")
+
+    assert status.status == "connected"
+    assert status.configured is True
+    assert status.automatic is True
+    assert status.model == "free-chat"
+    assert "remaining quota were not tested" in status.message
+    assert [request.method for request in requests] == ["GET"]
+    assert "automatic-secret" not in status.model_dump_json()
+
+
+@pytest.mark.asyncio
+async def test_automatic_cloud_status_reports_paid_only_catalog() -> None:
+    settings = configuration(
+        groq_api_key="automatic-secret",
+        groq_model="",
+        groq_base_url="https://groq.test/v1",
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        return httpx.Response(
+            200,
+            json={"data": [{"id": "paid-chat", "pricing": {"prompt": "1", "completion": "1"}}]},
+        )
+
+    statuses = await check_provider_connections(
+        settings, workspace(), transport=httpx.MockTransport(handler)
+    )
+    status = next(item for item in statuses if item.name == "groq")
+
+    assert status.status == "unavailable"
+    assert status.automatic is True
+    assert status.model is None
+    assert "No explicitly free chat model" in status.message
+    assert "GROQ_MODEL" in status.message
+    assert "automatic-secret" not in status.model_dump_json()
+
+
+@pytest.mark.asyncio
+async def test_automatic_openrouter_status_uses_account_catalog() -> None:
+    settings = configuration(
+        openrouter_api_key="openrouter-secret",
+        openrouter_model="",
+        openrouter_base_url="https://openrouter.test/v1",
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path == "/v1/models/user"
+        assert request.headers["authorization"] == "Bearer openrouter-secret"
+        return httpx.Response(
+            200,
+            json={"data": [{"id": "vendor/chat:free", "pricing": {"prompt": "0", "completion": "0"}}]},
+        )
+
+    statuses = await check_provider_connections(
+        settings, workspace(), transport=httpx.MockTransport(handler)
+    )
+    status = next(item for item in statuses if item.name == "openrouter")
+
+    assert status.status == "connected"
+    assert status.model == "vendor/chat:free"
+    assert status.automatic is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("response_status", "expected"),
+    [(401, "unauthorized"), (429, "rate_limited"), (503, "unavailable")],
+)
+async def test_automatic_cloud_http_errors_remain_safe(
+    response_status: int, expected: str
+) -> None:
+    settings = configuration(
+        groq_api_key="automatic-secret",
+        groq_model="",
+        groq_base_url="https://groq.test/v1",
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        return httpx.Response(response_status, json={"error": "private provider detail"})
+
+    statuses = await check_provider_connections(
+        settings, workspace(), transport=httpx.MockTransport(handler)
+    )
+    status = next(item for item in statuses if item.name == "groq")
+
+    assert status.status == expected
+    assert status.automatic is True
+    assert "automatic-secret" not in status.model_dump_json()
+    assert "private provider detail" not in status.message
+
+
+@pytest.mark.asyncio
+async def test_disabled_automatic_provider_does_not_call_catalog() -> None:
+    settings = configuration(
+        groq_api_key="automatic-secret",
+        groq_model="",
+        groq_base_url="https://groq.test/v1",
+    )
+    called = False
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal called
+        called = True
+        return httpx.Response(200, json={"data": []})
+
+    statuses = await check_provider_connections(
+        settings,
+        workspace(cloud_usage_permission=False),
+        transport=httpx.MockTransport(handler),
+    )
+    status = next(item for item in statuses if item.name == "groq")
+
+    assert status.status == "not_enabled"
+    assert status.automatic is True
+    assert called is False

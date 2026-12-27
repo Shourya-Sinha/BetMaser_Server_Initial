@@ -11,6 +11,11 @@ import httpx
 from app.core.config import Settings
 from app.schemas.provider import ProviderConnectionStatus, ProviderKind, ProviderStatusRead
 from app.schemas.settings import SettingsRead
+from app.services.model_catalog import (
+    ModelCatalogError,
+    cloud_model_list_request,
+    fetch_free_cloud_model_async,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -37,6 +42,7 @@ class _ProviderConfig:
     base_url: str
     api_key: str
     message: str
+    automatic: bool = False
 
 
 def _config_for(
@@ -63,21 +69,20 @@ def _config_for(
             message="" if configured else "Set OLLAMA_BASE_URL and OLLAMA_MODEL in the backend environment.",
         )
 
-    api_key = getattr(configuration, f"{name}_api_key", "")
-    model = getattr(configuration, f"{name}_model", "")
-    base_url = getattr(configuration, f"{name}_base_url", "")
-    configured = bool(api_key and model and base_url)
+    api_key = (getattr(configuration, f"{name}_api_key", "") or "").strip()
+    model = (getattr(configuration, f"{name}_model", "") or "").strip()
+    base_url = (getattr(configuration, f"{name}_base_url", "") or "").strip()
+    configured = bool(api_key and base_url)
+    automatic = bool(configured and not model)
     if configured:
         message = ""
     elif not api_key and not model:
         message = (
-            f"{label} is not configured. Set {name.upper()}_API_KEY and {name.upper()}_MODEL "
-            "in the backend environment, then restart or recreate the backend."
+            f"{label} is not configured. Set {name.upper()}_API_KEY in the backend environment. "
+            f"{name.upper()}_MODEL is optional for automatic free-first selection."
         )
     elif not api_key:
-        message = f"{name.upper()}_API_KEY is not configured; both an API key and model are required."
-    elif not model:
-        message = f"{name.upper()}_MODEL is not configured; both an API key and model are required."
+        message = f"{name.upper()}_API_KEY is not configured; an API key is required."
     else:
         message = f"{name.upper()}_BASE_URL is not configured."
     return _ProviderConfig(
@@ -90,6 +95,7 @@ def _config_for(
         base_url=base_url,
         api_key=api_key,
         message=message,
+        automatic=automatic,
     )
 
 
@@ -99,6 +105,7 @@ def _result(
     message: str,
     **details: Any,
 ) -> ProviderStatusRead:
+    selected_model = details.pop("model", config.model or None)
     return ProviderStatusRead(
         name=config.name,
         label=config.label,
@@ -108,7 +115,8 @@ def _result(
         status=status,
         message=message,
         checked_at=datetime.now(timezone.utc),
-        model=config.model or None,
+        model=selected_model,
+        automatic=config.automatic,
         **details,
     )
 
@@ -199,25 +207,57 @@ async def _get_json(
     return await client.get(url, headers=headers, params=params)
 
 
+def _catalog_error(
+    config: _ProviderConfig, error: ModelCatalogError
+) -> ProviderStatusRead:
+    status: ProviderConnectionStatus
+    if error.kind == "unauthorized" or error.status_code in {401, 403}:
+        status = "unauthorized"
+    elif error.kind == "rate_limited" or error.status_code == 429:
+        status = "rate_limited"
+    elif error.kind == "invalid_response":
+        status = "invalid_response"
+    else:
+        # In particular, no_free_model never falls back to a paid model.
+        status = "unavailable"
+    message = str(error)
+    if status == "rate_limited" and "Remaining quota is not reported" not in message:
+        message += " Remaining quota is not reported."
+    return _result(config, status, message)
+
+
 async def _check_cloud(
     config: _ProviderConfig, transport: httpx.BaseTransport | None
 ) -> ProviderStatusRead:
-    if config.name == "gemini":
-        url = f"{config.base_url.rstrip('/')}/models"
-        headers = {"x-goog-api-key": config.api_key, "Accept": "application/json"}
-        params = None
-    else:
-        url = f"{config.base_url.rstrip('/')}/models"
-        headers = {
-            "Authorization": f"Bearer {config.api_key}",
-            "Accept": "application/json",
-        }
-        params = {"limit": "1"} if config.name == "openrouter" else None
+    if config.automatic:
+        try:
+            selected = await fetch_free_cloud_model_async(
+                config.name,
+                config.base_url,
+                config.api_key,
+                timeout=CHECK_TIMEOUT_SECONDS,
+                transport=transport,
+            )
+        except ModelCatalogError as exc:
+            return _catalog_error(config, exc)
+        return _result(
+            config,
+            "connected",
+            "Automatic free-first mode selected a free or zero-cost chat model "
+            "from the catalog. API key accepted; plan availability and remaining "
+            "quota were not tested.",
+            model=selected,
+        )
+
+    url, headers, params = cloud_model_list_request(
+        config.name, config.base_url, config.api_key
+    )
     try:
         async with httpx.AsyncClient(
             timeout=CHECK_TIMEOUT_SECONDS,
             transport=transport,
             follow_redirects=False,
+            trust_env=False,
         ) as client:
             response = await _get_json(client, url, headers=headers, params=params)
     except (httpx.HTTPError, ValueError, UnicodeError):

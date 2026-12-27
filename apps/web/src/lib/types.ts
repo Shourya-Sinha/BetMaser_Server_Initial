@@ -33,6 +33,7 @@ export interface ProviderStatus {
   message: string;
   checked_at: string;
   model: string | null;
+  automatic?: boolean;
   installed: boolean | null;
   loaded: boolean | null;
   memory_bytes: number | null;

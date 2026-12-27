@@ -95,9 +95,15 @@ function ProviderBadge({ provider, detailed }: { provider: ProviderStatus; detai
       {!detailed && provider.status !== "connected" && (
         <p className="max-w-72 text-[11px] leading-4 text-muted">{provider.message}</p>
       )}
+      {!detailed && provider.automatic && (
+        <p className="max-w-72 text-[11px] leading-4 text-muted">Automatic free-first</p>
+      )}
       {detailed && (
         <div className="mt-3 space-y-1.5">
           <p className="text-xs leading-5 text-muted">{provider.message}</p>
+          {provider.automatic && (
+            <p className="text-[11px] font-medium text-accent">Model selection: Automatic free-first</p>
+          )}
           {provider.model && <p className="break-words text-[11px] text-muted">Model: {provider.model}</p>}
           {provider.kind === "local" && provider.loaded && (
             <p className="text-[11px] text-muted">
@@ -163,7 +169,7 @@ export function ProviderStatusPanel({ detailed = false }: { detailed?: boolean }
         </div>
       ) : null}
       <p className="mt-4 text-[11px] leading-5 text-muted">
-        Cloud badges confirm reachability and API-key acceptance, not remaining quota. A rate/quota badge appears when a provider returns HTTP 429.
+        Cloud badges confirm reachability and API-key acceptance, not remaining quota. Automatic free-first mode uses catalog pricing or free markers only; it never silently chooses a paid model. A rate/quota badge appears when a provider returns HTTP 429.
       </p>
     </section>
   );

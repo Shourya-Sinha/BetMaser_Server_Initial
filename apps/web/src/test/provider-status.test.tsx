@@ -25,11 +25,11 @@ function provider(overrides: Partial<ProviderStatus> = {}): ProviderStatus {
   };
 }
 
-function renderPanel() {
+function renderPanel(detailed = true) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
-      <ProviderStatusPanel detailed />
+      <ProviderStatusPanel detailed={detailed} />
     </QueryClientProvider>,
   );
   return queryClient;
@@ -89,6 +89,32 @@ describe("ProviderStatusPanel", () => {
 
     expect(await screen.findByText("Memory: 4.0 GB · VRAM: 3.5 GB")).toBeInTheDocument();
     expect(screen.getByText(/Loaded until:/)).toBeInTheDocument();
+    queryClient.clear();
+  });
+
+  it("shows automatic free-first selection without claiming quota", async () => {
+    vi.spyOn(api, "getProviderStatus").mockResolvedValue([
+      provider({
+        automatic: true,
+        model: "free-chat",
+        message: "Automatic free-first mode selected a free chat model. Remaining quota was not tested.",
+      }),
+    ]);
+    const queryClient = renderPanel();
+
+    expect(await screen.findByText("Model selection: Automatic free-first")).toBeInTheDocument();
+    expect(screen.getByText("Model: free-chat")).toBeInTheDocument();
+    expect(screen.getByText(/Remaining quota was not tested/)).toBeInTheDocument();
+    queryClient.clear();
+  });
+
+  it("shows the automatic label on compact provider badges", async () => {
+    vi.spyOn(api, "getProviderStatus").mockResolvedValue([
+      provider({ automatic: true, model: "free-chat" }),
+    ]);
+    const queryClient = renderPanel(false);
+
+    expect(await screen.findByText("Automatic free-first")).toBeInTheDocument();
     queryClient.clear();
   });
 

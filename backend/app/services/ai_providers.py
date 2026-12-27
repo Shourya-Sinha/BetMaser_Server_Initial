@@ -5,10 +5,12 @@ import math
 import re
 import threading
 from dataclasses import dataclass
-from typing import Any, Iterable, Protocol
+from typing import Any, Callable, Iterable, Protocol
 from urllib.parse import quote, urlparse
 
 import httpx
+
+from app.services.model_catalog import ModelCatalogError
 
 
 logger = logging.getLogger(__name__)
@@ -76,6 +78,33 @@ def _integer(value: Any) -> int | None:
         return int(value)
     except (ValueError, OverflowError):
         return None
+
+
+def _resolve_model(provider: Any) -> str:
+    """Resolve an automatic model lazily and cache only a non-empty exact ID."""
+    if provider.model:
+        return provider.model
+    if provider.model_resolver is None:
+        raise ProviderError(f"The {provider.name} model is not configured.")
+    with provider._model_lock:
+        if provider.model:
+            return provider.model
+        try:
+            selected = provider.model_resolver()
+        except ModelCatalogError as exc:
+            raise ProviderError(str(exc)) from exc
+        except ProviderError:
+            raise
+        except Exception as exc:
+            raise ProviderError(
+                f"Automatic model selection failed for {provider.name}."
+            ) from exc
+        if not isinstance(selected, str) or not selected.strip():
+            raise ProviderError(
+                f"Automatic model selection failed for {provider.name}."
+            )
+        provider.model = selected.strip()
+        return provider.model
 
 
 class OllamaProvider:
@@ -190,15 +219,19 @@ class OpenAICompatibleProvider:
         base_url: str,
         timeout_seconds: float = 60.0,
         transport: httpx.BaseTransport | None = None,
+        model_resolver: Callable[[], str] | None = None,
     ) -> None:
         self.name = name
         self.api_key = api_key
-        self.model = model
+        self.model = model.strip()
+        self.model_resolver = model_resolver
+        self._model_lock = threading.Lock()
         self.base_url = _validate_base_url(base_url, name)
         self.timeout_seconds = timeout_seconds
         self.transport = transport
 
     def generate(self, messages: list[dict[str, str]]) -> ModelResponse:
+        model = _resolve_model(self)
         try:
             with httpx.Client(
                 timeout=self.timeout_seconds,
@@ -207,7 +240,7 @@ class OpenAICompatibleProvider:
             ) as client:
                 response = client.post(
                     f"{self.base_url}/chat/completions",
-                    json={"model": self.model, "messages": messages, "stream": False},
+                    json={"model": model, "messages": messages, "stream": False},
                     headers={
                         "Authorization": f"Bearer {self.api_key}",
                         "Content-Type": "application/json",
@@ -239,7 +272,7 @@ class OpenAICompatibleProvider:
         return ModelResponse(
             content=content.strip(),
             provider=self.name,
-            model=self.model,
+            model=model,
             input_tokens=_integer(usage.get("prompt_tokens")),
             output_tokens=_integer(usage.get("completion_tokens")),
         )
@@ -257,18 +290,22 @@ class GeminiProvider:
         base_url: str = "https://generativelanguage.googleapis.com/v1beta",
         timeout_seconds: float = 60.0,
         transport: httpx.BaseTransport | None = None,
+        model_resolver: Callable[[], str] | None = None,
     ) -> None:
         if not api_key:
             raise ProviderError("The Gemini API key is not configured.")
-        if not model.strip():
+        if not model.strip() and model_resolver is None:
             raise ProviderError("The Gemini model is not configured.")
         self.api_key = api_key
         self.model = model.strip()
+        self.model_resolver = model_resolver
+        self._model_lock = threading.Lock()
         self.base_url = _validate_base_url(base_url, self.name)
         self.timeout_seconds = timeout_seconds
         self.transport = transport
 
     def generate(self, messages: list[dict[str, str]]) -> ModelResponse:
+        model = _resolve_model(self)
         system_parts: list[str] = []
         contents: list[dict[str, Any]] = []
         for message in messages:
@@ -293,7 +330,7 @@ class GeminiProvider:
         if system_parts:
             payload["systemInstruction"] = {"parts": [{"text": "\n".join(system_parts)}]}
 
-        model_name = self.model.removeprefix("models/")
+        model_name = model.removeprefix("models/")
         url = f"{self.base_url}/models/{quote(model_name, safe='')}:generateContent"
         try:
             with httpx.Client(
@@ -345,7 +382,7 @@ class GeminiProvider:
         return ModelResponse(
             content=text,
             provider=self.name,
-            model=str(response_payload.get("modelVersion") or self.model),
+            model=str(response_payload.get("modelVersion") or model),
             input_tokens=_integer(usage.get("promptTokenCount")),
             output_tokens=_integer(usage.get("candidatesTokenCount")),
         )

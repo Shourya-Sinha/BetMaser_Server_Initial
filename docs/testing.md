@@ -9,7 +9,7 @@ cd backend
 ../.venv/bin/pytest
 ```
 
-The suite covers health checks, settings defaults and validation, conversation lifecycle, messages, pinning, deletion, web-search persistence, streaming progress stages, result validation/deduplication, Ollama/Gemini/OpenAI-compatible provider adapters, router fallback after expected and unexpected provider errors, citation validation, saved answers, safe source reading and SSRF redirect checks, invalid provider responses, safe provider failure, provider status authentication/error mapping, SearXNG JSON health probes and disabled/error states, and Ollama installed/loaded/usage reporting. Ollama chat requests include the configured negative keep-alive value, and a router regression test verifies one empty preload followed by retained generation requests.
+The suite covers health checks, settings defaults and validation, conversation lifecycle, messages, pinning, deletion, web-search persistence, streaming progress stages, result validation/deduplication, Ollama/Gemini/OpenAI-compatible provider adapters, lazy automatic cloud model discovery, free/zero-cost pricing and free-marker selection, rejection of paid/unknown-price and non-chat models, explicit model overrides, router fallback after expected and unexpected provider errors, citation validation, saved answers, safe source reading and SSRF redirect checks, invalid provider responses, safe provider failure, provider status authentication/error mapping, read-only automatic catalog checks, SearXNG JSON health probes and disabled/error states, and Ollama installed/loaded/usage reporting. Ollama chat requests include the configured negative keep-alive value, and a router regression test verifies one empty preload followed by retained generation requests. Automatic-mode tests use mocked catalogs and never claim real account quota or availability.
 
 ### Frontend
 
@@ -21,7 +21,7 @@ npm run lint
 npm run build
 ```
 
-The suite covers UI-state transitions, same-origin API/error behavior, provider status badges and refresh/retry states, Ollama memory/VRAM details, manual SearXNG check-button states and errors, search request payloads, streaming progress parsing, visible backend stage messages, active-chat submission routing, in-app source reader loading and errors, clickable answer citations, and sidebar tooltip behavior. The production build also runs Next.js type and lint checks.
+The suite covers UI-state transitions, same-origin API/error behavior, provider status badges and refresh/retry states, automatic free-first model labels and quota caveats, Ollama memory/VRAM details, manual SearXNG check-button states and errors, search request payloads, streaming progress parsing, visible backend stage messages, active-chat submission routing, in-app source reader loading and errors, clickable answer citations, and sidebar tooltip behavior. The production build also runs Next.js type and lint checks.
 
 ### Migration smoke test
 
@@ -45,6 +45,7 @@ For a file-backed migration check, upgrade, downgrade, and upgrade again against
 9. Open the welcome workspace and Settings and confirm that all five provider badges render, Refresh performs a new backend check, and Ollama shows installed/loaded and usage details when available.
 10. Simulate an HTTP 429 response in the provider status tests and confirm the rate/quota badge without claiming a remaining quota value.
 11. Use **Check SearXNG** and confirm a real JSON probe result; then simulate disabled, empty-result, authentication, and unavailable responses and confirm their distinct messages.
+12. With a cloud API key/base URL and blank `MODEL`, confirm automatic mode performs a catalog GET before the first answer, selects only an explicitly free/zero-cost chat model, and shows the automatic badge without claiming quota. Confirm paid-only or unknown-price catalogs report unavailability and fall back without a paid chat request; confirm an explicit `MODEL` bypasses discovery.
 
 ## Later acceptance matrix
 
