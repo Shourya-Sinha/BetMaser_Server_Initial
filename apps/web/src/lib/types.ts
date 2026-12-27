@@ -86,6 +86,13 @@ export interface WebSource {
   retrieved_at: string;
 }
 
+export interface SourceBlock {
+  kind: "heading" | "paragraph" | "list" | "quote";
+  text?: string;
+  level?: number;
+  items?: string[];
+}
+
 export interface SourceContent {
   id: number;
   url: string;
@@ -93,6 +100,7 @@ export interface SourceContent {
   domain: string;
   content: string;
   truncated: boolean;
+  blocks?: SourceBlock[];
 }
 
 export interface AIAnswer {

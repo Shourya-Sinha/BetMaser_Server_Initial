@@ -61,6 +61,32 @@ describe("SourceReader", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  it("renders article headings, paragraphs, and lists instead of a raw page dump", async () => {
+    vi.spyOn(api, "getSourceContent").mockResolvedValue({
+      id: source.id,
+      url: source.url,
+      title: source.title,
+      domain: source.domain,
+      content: "Main menu\\nS. Jaishankar\\nHe was born in Delhi.",
+      truncated: false,
+      blocks: [
+        { kind: "heading", level: 1, text: "S. Jaishankar" },
+        { kind: "paragraph", text: "Subrahmanyam Jaishankar is an Indian politician and retired diplomat." },
+        { kind: "heading", level: 2, text: "Early life and education" },
+        { kind: "paragraph", text: "He was born in Delhi, India." },
+        { kind: "list", items: ["First biographical point", "Second biographical point"] },
+      ],
+    });
+    render(<SourceReader source={source} onClose={vi.fn()} />);
+
+    expect(await screen.findByRole("heading", { name: "S. Jaishankar" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Early life and education" })).toBeInTheDocument();
+    expect(screen.getByText("He was born in Delhi, India.")).toBeInTheDocument();
+    expect(screen.getByRole("list")).toHaveTextContent("First biographical point");
+    expect(screen.queryByText("Main menu")).not.toBeInTheDocument();
+    expect(document.querySelector('[data-reader-block="paragraph"]')).not.toHaveClass("whitespace-pre-wrap");
+  });
+
   it("shows a safe error when a site blocks automated reading", async () => {
     vi.spyOn(api, "getSourceContent").mockRejectedValue(new Error("The source blocked automated reading."));
     render(<SourceReader source={source} onClose={vi.fn()} />);

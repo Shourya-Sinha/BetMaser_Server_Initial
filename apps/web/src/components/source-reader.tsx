@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "@/lib/api";
 import type { SourceContent, WebSource } from "@/lib/types";
+import { ReadableSourceContent } from "@/components/readable-source-content";
 
 export function SourceReader({
   source,
@@ -111,7 +112,7 @@ export function SourceReader({
             </div>
           ) : content ? (
             <>
-              <article className="whitespace-pre-wrap text-sm leading-7 text-ink">{content.content}</article>
+              <ReadableSourceContent content={content} />
               {content.truncated && <p className="mt-5 text-xs text-muted">This page is long; only the first part is shown.</p>}
             </>
           ) : null}
