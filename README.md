@@ -18,7 +18,7 @@ NOVA AI is a local-first research workspace with a responsive web interface, a F
    docker compose up --build
    ```
 
-3. Open `http://localhost:3000`. The Next.js server proxies `/api` requests to the backend, so provider credentials and backend connection details are not required in browser code.
+3. Open `http://localhost:3000`. The Next.js server proxies `/api` requests to the backend, so provider credentials and backend connection details are not required in browser code. In this Compose setup, the web service uses `http://backend:8000` internally; the browser uses `http://localhost:3000`.
 
 SQLite data is stored in the `nova_data` Docker volume. To stop the application, run `docker compose down`; the named volume is retained.
 
@@ -47,13 +47,17 @@ Answers are generated from the retrieved search excerpts, not from invented cita
 
 ### Local Ollama
 
-Install and start Ollama separately, then set `OLLAMA_BASE_URL` and `OLLAMA_MODEL` in the backend environment. The Settings default-model field can override the model for a workspace; leave it as `auto` to use the backend default. No model is downloaded automatically. For the optional Docker profile, set `OLLAMA_BASE_URL=http://ollama:11434` and start `ollama` with `docker compose --profile ollama up -d ollama`; install a model into its persistent volume only after approval. If Ollama runs on the Windows host while NOVA AI runs in Docker, use `OLLAMA_BASE_URL=http://host.docker.internal:11434` and recreate the backend after changing `.env`. `127.0.0.1` inside the backend container points to that container, not the Windows host. The host Ollama process must listen on `0.0.0.0:11434` or another reachable interface; set `OLLAMA_HOST=0.0.0.0:11434` in the host Ollama environment and restart Ollama if it is bound only to localhost.
+Install and start Ollama separately and keep that one server running in the background; NOVA AI does not start or stop it. Then set `OLLAMA_BASE_URL` and `OLLAMA_MODEL` in the backend environment. The Settings default-model field can override the model for a workspace; leave it as `auto` to use the backend default. No model is downloaded automatically. When routing reaches Ollama, the backend preloads the selected model once per process with an empty chat request and uses `keep_alive: -1` by default (`OLLAMA_KEEP_ALIVE=-1`), so the first load is retained instead of being unloaded after five minutes. Set the same value in the Ollama server environment when using a separately managed server. Use `ollama ps` to inspect the loaded model. For the optional Docker profile, set `OLLAMA_BASE_URL=http://ollama:11434` and start `ollama` with `docker compose --profile ollama up -d ollama`; install a model into its persistent volume only after approval. If Ollama runs on the Windows host while NOVA AI runs in Docker, use `OLLAMA_BASE_URL=http://host.docker.internal:11434` and recreate the backend after changing `.env`. `127.0.0.1` inside the backend container points to that container, not the Windows host. The host Ollama process must listen on `0.0.0.0:11434` or another reachable interface; set `OLLAMA_HOST=0.0.0.0:11434` in the host Ollama environment and restart Ollama if it is bound only to localhost.
 
 ### Optional cloud providers
 
 Set the relevant backend environment variables, for example `GROQ_API_KEY` and `GROQ_MODEL`, `GEMINI_API_KEY` and `GEMINI_MODEL`, or the OpenRouter/Cerebras equivalents. Gemini uses the documented `generateContent` API and defaults to `https://generativelanguage.googleapis.com/v1beta`; set `GEMINI_MODEL` to a model enabled for your key. An API key alone is not enough: the corresponding model name is required, and **Allow cloud AI usage** must be enabled in Settings before those providers are eligible. Provider priority is controlled by `AI_PROVIDER_PRIORITY` (the default is `groq,gemini,openrouter,cerebras,ollama`). API keys are never sent to the browser or included in settings responses. Restart or recreate the backend after changing `.env` so it reloads provider configuration.
 
 If no provider is available, or a provider returns an unverified answer, NOVA AI still shows the real SearXNG results and explains that the answer is unavailable.
+
+### Provider status badges
+
+The welcome workspace and Settings show Groq, Gemini, OpenRouter, Cerebras, and local Ollama badges. `GET /api/providers/status` performs bounded, backend-only read-only checks: cloud providers use their model-list endpoints to verify reachability and API-key acceptance, while Ollama checks `/api/tags` and `/api/ps` for installed/loaded models, memory, VRAM, and expiry. The checks never generate an answer or return API keys. HTTP 429 is shown as a rate/quota limit; a successful check does not claim that quota remains. Use Refresh after changing provider settings or Ollama state.
 
 ### In-app source reader
 

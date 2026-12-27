@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3.5:4b"
     ollama_timeout_seconds: float = 120.0
+    # Negative values keep the selected model resident after its first load.
+    ollama_keep_alive: int = -1
     ai_provider_priority: str = "groq,gemini,openrouter,cerebras,ollama"
     groq_api_key: str = ""
     groq_model: str = ""

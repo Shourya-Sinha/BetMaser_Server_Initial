@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+import threading
 from dataclasses import dataclass
 from typing import Any, Iterable, Protocol
 from urllib.parse import quote, urlparse
@@ -79,6 +80,8 @@ def _integer(value: Any) -> int | None:
 
 class OllamaProvider:
     name = "ollama"
+    _preloaded: set[tuple[str, str, int]] = set()
+    _preload_lock = threading.Lock()
 
     def __init__(
         self,
@@ -86,6 +89,7 @@ class OllamaProvider:
         model: str,
         timeout_seconds: float = 120.0,
         transport: httpx.BaseTransport | None = None,
+        keep_alive: int = -1,
     ) -> None:
         self.base_url = _validate_base_url(base_url, self.name)
         if not model.strip():
@@ -93,6 +97,40 @@ class OllamaProvider:
         self.model = model.strip()
         self.timeout_seconds = timeout_seconds
         self.transport = transport
+        self.keep_alive = keep_alive
+
+    def prepare(self) -> None:
+        """Preload once per backend process without producing an answer."""
+        if self.keep_alive == 0:
+            return
+        key = (self.base_url, self.model, self.keep_alive)
+        with self._preload_lock:
+            if key in self._preloaded:
+                return
+            try:
+                with httpx.Client(
+                    timeout=self.timeout_seconds,
+                    transport=self.transport,
+                    follow_redirects=False,
+                    trust_env=False,
+                ) as client:
+                    response = client.post(
+                        f"{self.base_url}/api/chat",
+                        json={
+                            "model": self.model,
+                            "stream": False,
+                            "keep_alive": self.keep_alive,
+                        },
+                    )
+            except (httpx.HTTPError, ValueError, UnicodeError) as exc:
+                raise ProviderError("Ollama is unavailable.") from exc
+            if response.status_code == 404:
+                raise ProviderError("The configured Ollama model is not installed.")
+            if response.status_code == 429:
+                raise ProviderError("Ollama is rate limited.")
+            if not 200 <= response.status_code < 300:
+                raise ProviderError("Ollama is unavailable.")
+            self._preloaded.add(key)
 
     def generate(self, messages: list[dict[str, str]]) -> ModelResponse:
         try:
@@ -104,7 +142,12 @@ class OllamaProvider:
             ) as client:
                 response = client.post(
                     f"{self.base_url}/api/chat",
-                    json={"model": self.model, "messages": messages, "stream": False},
+                    json={
+                        "model": self.model,
+                        "messages": messages,
+                        "stream": False,
+                        "keep_alive": self.keep_alive,
+                    },
                 )
         except (httpx.HTTPError, ValueError, UnicodeError) as exc:
             raise ProviderError("Ollama is unavailable.") from exc
@@ -340,6 +383,9 @@ class ModelRouter:
         error_messages: list[str] = list(dict.fromkeys(self.initial_errors))
         for provider in self.providers:
             try:
+                prepare = getattr(provider, "prepare", None)
+                if callable(prepare):
+                    prepare()
                 response = provider.generate(messages)
                 validate_citations(response.content, source_count)
                 return response

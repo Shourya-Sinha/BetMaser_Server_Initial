@@ -115,6 +115,7 @@ def create_answer_service(workspace_settings: SettingsRead) -> AnswerService:
                 configuration.ollama_base_url,
                 ollama_model,
                 configuration.ollama_timeout_seconds,
+                keep_alive=configuration.ollama_keep_alive,
             )
         )
     except ProviderError as exc:

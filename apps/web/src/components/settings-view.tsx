@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, Monitor, Moon, Save, ShieldCheck, Sun } from "lucide-react";
 import type { AppSettings, Theme } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ProviderStatusPanel } from "@/components/provider-status";
 
 function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
   return (
@@ -72,6 +73,8 @@ export function SettingsView({
             </div>
           </div>
         </section>
+
+        <ProviderStatusPanel detailed />
 
         <section className="rounded-2xl border border-line bg-panel/60 p-5 sm:p-6">
           <h2 className="text-sm font-semibold text-ink">Search & models</h2>

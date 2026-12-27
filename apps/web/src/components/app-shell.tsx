@@ -203,6 +203,7 @@ export function AppShell() {
     mutationFn: (settings: AppSettings) => api.updateSettings(settings),
     onSuccess: (settings) => {
       queryClient.setQueryData(["settings"], settings);
+      queryClient.invalidateQueries({ queryKey: ["provider-status"] });
       setSidebarCollapsed(settings.sidebar_collapsed);
       setActionError(null);
     },

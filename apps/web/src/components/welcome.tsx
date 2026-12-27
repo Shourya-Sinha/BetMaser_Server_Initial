@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { ConversationSummary } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
+import { ProviderStatusPanel } from "@/components/provider-status";
 
 const suggestions = [
   "Compare local and cloud AI research workflows",
@@ -88,6 +89,9 @@ export function Welcome({
                 {suggestion}
               </button>
             ))}
+          </div>
+          <div className="mt-8">
+            <ProviderStatusPanel />
           </div>
         </div>
       </section>
