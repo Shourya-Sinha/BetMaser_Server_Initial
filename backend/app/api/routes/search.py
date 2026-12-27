@@ -3,8 +3,10 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Generator
+from datetime import datetime, timezone
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
@@ -12,7 +14,12 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings as get_app_settings
 from app.database.session import get_db
 from app.models.conversation import Conversation
-from app.schemas.search import SearchQueryRead, SearchRequest
+from app.schemas.search import (
+    SearchConnectionStatus,
+    SearchQueryRead,
+    SearchRequest,
+    SearchStatusRead,
+)
 from app.schemas.settings import SettingsRead
 from app.services import conversation_service
 from app.services.ai_providers import AIProviderError
@@ -54,6 +61,49 @@ def get_search_adapter() -> SearXNGSearchAdapter:
 
 def get_answer_service(db: Session = Depends(get_db)) -> AnswerService:
     return create_answer_service(get_workspace_settings(db))
+
+
+def get_search_status_transport() -> httpx.BaseTransport | None:
+    """Override only in tests; production uses the real HTTP transport."""
+    return None
+
+
+def _search_status(
+    status: SearchConnectionStatus,
+    message: str,
+    *,
+    enabled: bool = True,
+) -> SearchStatusRead:
+    return SearchStatusRead(
+        status=status,
+        enabled=enabled,
+        message=message,
+        checked_at=datetime.now(timezone.utc),
+    )
+
+
+@router.get("/status", response_model=SearchStatusRead)
+def search_status(
+    db: Session = Depends(get_db),
+    transport: httpx.BaseTransport | None = Depends(get_search_status_transport),
+) -> SearchStatusRead:
+    workspace_settings = get_workspace_settings(db)
+    if workspace_settings.search_provider != "searxng":
+        return _search_status(
+            "disabled",
+            "SearXNG is disabled. Enable it in Settings and save before checking.",
+            enabled=False,
+        )
+    configuration = get_app_settings()
+    try:
+        adapter = SearXNGSearchAdapter(
+            configuration.searxng_base_url,
+            configuration.search_timeout_seconds,
+            transport=transport,
+        )
+    except SearchProviderError as exc:
+        return _search_status("not_configured", str(exc), enabled=False)
+    return adapter.check_status()
 
 
 def _get_search_context(

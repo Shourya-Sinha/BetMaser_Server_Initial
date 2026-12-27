@@ -9,7 +9,7 @@ cd backend
 ../.venv/bin/pytest
 ```
 
-The suite covers health checks, settings defaults and validation, conversation lifecycle, messages, pinning, deletion, web-search persistence, streaming progress stages, result validation/deduplication, Ollama/Gemini/OpenAI-compatible provider adapters, router fallback after expected and unexpected provider errors, citation validation, saved answers, safe source reading and SSRF redirect checks, invalid provider responses, safe provider failure, provider status authentication/error mapping, and Ollama installed/loaded/usage reporting. Ollama chat requests include the configured negative keep-alive value, and a router regression test verifies one empty preload followed by retained generation requests.
+The suite covers health checks, settings defaults and validation, conversation lifecycle, messages, pinning, deletion, web-search persistence, streaming progress stages, result validation/deduplication, Ollama/Gemini/OpenAI-compatible provider adapters, router fallback after expected and unexpected provider errors, citation validation, saved answers, safe source reading and SSRF redirect checks, invalid provider responses, safe provider failure, provider status authentication/error mapping, SearXNG JSON health probes and disabled/error states, and Ollama installed/loaded/usage reporting. Ollama chat requests include the configured negative keep-alive value, and a router regression test verifies one empty preload followed by retained generation requests.
 
 ### Frontend
 
@@ -21,7 +21,7 @@ npm run lint
 npm run build
 ```
 
-The suite covers UI-state transitions, same-origin API/error behavior, provider status badges and refresh/retry states, Ollama memory/VRAM details, search request payloads, streaming progress parsing, visible backend stage messages, active-chat submission routing, in-app source reader loading and errors, clickable answer citations, and sidebar tooltip behavior. The production build also runs Next.js type and lint checks.
+The suite covers UI-state transitions, same-origin API/error behavior, provider status badges and refresh/retry states, Ollama memory/VRAM details, manual SearXNG check-button states and errors, search request payloads, streaming progress parsing, visible backend stage messages, active-chat submission routing, in-app source reader loading and errors, clickable answer citations, and sidebar tooltip behavior. The production build also runs Next.js type and lint checks.
 
 ### Migration smoke test
 
@@ -44,6 +44,7 @@ For a file-backed migration check, upgrade, downgrade, and upgrade again against
 8. Make the model provider unavailable and confirm that real search results remain visible with an answer-unavailable message.
 9. Open the welcome workspace and Settings and confirm that all five provider badges render, Refresh performs a new backend check, and Ollama shows installed/loaded and usage details when available.
 10. Simulate an HTTP 429 response in the provider status tests and confirm the rate/quota badge without claiming a remaining quota value.
+11. Use **Check SearXNG** and confirm a real JSON probe result; then simulate disabled, empty-result, authentication, and unavailable responses and confirm their distinct messages.
 
 ## Later acceptance matrix
 

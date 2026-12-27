@@ -70,11 +70,14 @@ def _config_for(
     if configured:
         message = ""
     elif not api_key and not model:
-        message = f"{label} is not configured."
+        message = (
+            f"{label} is not configured. Set {name.upper()}_API_KEY and {name.upper()}_MODEL "
+            "in the backend environment, then restart or recreate the backend."
+        )
     elif not api_key:
-        message = f"{name.upper()}_API_KEY is not configured."
+        message = f"{name.upper()}_API_KEY is not configured; both an API key and model are required."
     elif not model:
-        message = f"{name.upper()}_MODEL is not configured."
+        message = f"{name.upper()}_MODEL is not configured; both an API key and model are required."
     else:
         message = f"{name.upper()}_BASE_URL is not configured."
     return _ProviderConfig(
@@ -264,7 +267,7 @@ async def _check_ollama(
         return _result(
             config,
             "unavailable",
-            "Could not reach Ollama from the backend.",
+            "Could not reach Ollama from the backend. Check OLLAMA_BASE_URL and the server's reachable listen address; Docker on Windows needs the Windows host address, not the container's localhost.",
         )
 
     for response in (tags_response, ps_response):

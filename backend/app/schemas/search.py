@@ -1,8 +1,30 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
+
+
+SearchConnectionStatus = Literal[
+    "connected",
+    "no_results",
+    "disabled",
+    "not_configured",
+    "unavailable",
+    "unauthorized",
+    "rate_limited",
+    "invalid_response",
+]
+
+
+class SearchStatusRead(BaseModel):
+    provider: str = "searxng"
+    status: SearchConnectionStatus
+    enabled: bool
+    message: str
+    checked_at: datetime
+    result_count: int | None = None
 
 
 class SourceRead(BaseModel):

@@ -12,6 +12,7 @@ import {
 import type { ConversationSummary } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { ProviderStatusPanel } from "@/components/provider-status";
+import { SearchStatusCheck } from "@/components/search-status";
 
 const suggestions = [
   "Compare local and cloud AI research workflows",
@@ -90,8 +91,9 @@ export function Welcome({
               </button>
             ))}
           </div>
-          <div className="mt-8">
+          <div className="mt-8 space-y-4">
             <ProviderStatusPanel />
+            <SearchStatusCheck compact />
           </div>
         </div>
       </section>

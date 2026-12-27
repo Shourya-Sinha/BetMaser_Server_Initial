@@ -9,7 +9,13 @@ from sqlalchemy.orm import Session
 
 from app.models.conversation import Conversation
 from app.models.search import SearchQuery, Source
-from app.schemas.search import AIAnswerRead, SearchQueryRead, SourceRead
+from app.schemas.search import (
+    AIAnswerRead,
+    SearchConnectionStatus,
+    SearchQueryRead,
+    SearchStatusRead,
+    SourceRead,
+)
 
 
 class SearchProviderError(Exception):
@@ -44,6 +50,78 @@ class SearXNGSearchAdapter:
         self.base_url = base_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
         self.transport = transport
+
+    def check_status(self) -> SearchStatusRead:
+        """Probe the same JSON search path used by research, without saving results."""
+        try:
+            with httpx.Client(
+                timeout=min(self.timeout_seconds, 5.0),
+                transport=self.transport,
+                follow_redirects=False,
+            ) as client:
+                response = client.get(
+                    f"{self.base_url}/search",
+                    params={
+                        "q": "NOVA AI connectivity check",
+                        "format": "json",
+                        "limit": 1,
+                    },
+                    headers={"Accept": "application/json", "User-Agent": "NOVA-AI/0.1"},
+                )
+        except (httpx.HTTPError, ValueError, UnicodeError):
+            return self._status("unavailable", "Could not reach SearXNG from the backend.")
+
+        if response.status_code == 429:
+            return self._status("rate_limited", "SearXNG rate limit was reached (HTTP 429).")
+        if response.status_code in {401, 403}:
+            return self._status(
+                "unauthorized",
+                f"SearXNG rejected the request (HTTP {response.status_code}). Check its authentication/proxy configuration.",
+            )
+        if not 200 <= response.status_code < 300:
+            return self._status(
+                "unavailable", f"SearXNG returned HTTP {response.status_code}."
+            )
+        try:
+            payload = response.json()
+        except (TypeError, ValueError):
+            return self._invalid_status()
+        if not isinstance(payload, dict) or not isinstance(payload.get("results"), list):
+            return self._invalid_status()
+
+        result_count = len(payload["results"])
+        if result_count == 0:
+            return self._status(
+                "no_results",
+                "SearXNG returned valid JSON, but no results. Check its upstream search engines.",
+                result_count=0,
+            )
+        noun = "result" if result_count == 1 else "results"
+        return self._status(
+            "connected",
+            f"SearXNG is working and returned valid search JSON ({result_count} {noun}).",
+            result_count=result_count,
+        )
+
+    def _invalid_status(self) -> SearchStatusRead:
+        return self._status(
+            "invalid_response",
+            "SearXNG returned an unreadable response. Enable JSON output in its settings.",
+        )
+
+    def _status(
+        self,
+        status: SearchConnectionStatus,
+        message: str,
+        result_count: int | None = None,
+    ) -> SearchStatusRead:
+        return SearchStatusRead(
+            status=status,
+            enabled=True,
+            message=message,
+            checked_at=datetime.now(timezone.utc),
+            result_count=result_count,
+        )
 
     def search(
         self,

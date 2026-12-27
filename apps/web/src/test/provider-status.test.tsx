@@ -65,7 +65,7 @@ describe("ProviderStatusPanel", () => {
     expect(geminiBadge).toHaveAttribute("data-status", "unauthorized");
     expect(geminiBadge).toHaveTextContent("Key rejected");
     expect(screen.getByText("Rate / quota limit")).toBeInTheDocument();
-    expect(screen.getByText("Not connected")).toBeInTheDocument();
+    expect(screen.getByText("Not configured")).toBeInTheDocument();
     expect(screen.getByText("Not loaded")).toBeInTheDocument();
     queryClient.clear();
   });
