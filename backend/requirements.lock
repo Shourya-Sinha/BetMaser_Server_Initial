@@ -9,6 +9,7 @@ alembic==1.16.1
 annotated-types==0.8.0
 anyio==4.16.0
 attrs==26.1.0
+beautifulsoup4==4.13.5
 certifi==2026.11.20
 click==8.5.1
 edge-tts==7.4.3
@@ -26,6 +27,7 @@ pydantic-settings==2.10.1
 pydantic==2.11.7
 pydantic_core==2.33.2
 python-dotenv==1.2.4
+soupsieve==2.10
 starlette==0.46.2
 tabulate==0.10.0
 typing-inspection==0.4.5

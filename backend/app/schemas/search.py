@@ -38,6 +38,13 @@ class SourceRead(BaseModel):
     retrieved_at: datetime
 
 
+class SourceBlockRead(BaseModel):
+    kind: Literal["heading", "paragraph", "list", "quote"]
+    text: str = ""
+    level: int | None = None
+    items: list[str] = Field(default_factory=list)
+
+
 class SourceContentRead(BaseModel):
     id: int
     url: str
@@ -45,6 +52,7 @@ class SourceContentRead(BaseModel):
     domain: str
     content: str
     truncated: bool = False
+    blocks: list[SourceBlockRead] = Field(default_factory=list)
 
 
 class AIAnswerRead(BaseModel):

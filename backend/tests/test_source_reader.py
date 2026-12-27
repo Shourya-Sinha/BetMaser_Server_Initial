@@ -49,6 +49,51 @@ def test_source_reader_extracts_visible_text_and_removes_scripts() -> None:
     assert result.truncated is False
 
 
+def test_wikipedia_reader_keeps_article_structure_without_page_boilerplate() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/html; charset=utf-8"},
+            content=b"""
+                <html><body>
+                  <nav>Main menu and navigation</nav>
+                  <div id="mw-content-text"><div class="mw-parser-output">
+                    <table class="infobox"><tr><th>Born</th><td>9 January 1955</td></tr></table>
+                    <div id="toc">Contents Early life and education</div>
+                    <h1>S. Jaishankar</h1>
+                    <p>Subrahmanyam Jaishankar is an Indian politician and retired diplomat.</p>
+                    <h2>Early life and education <span class="mw-editsection">[edit]</span></h2>
+                    <p>He was born in Delhi, India.</p>
+                    <ul><li>First biographical point</li><li>Second biographical point</li></ul>
+                    <table class="wikitable"><tr><th>Name</th><th>Role</th></tr><tr><td>A</td><td>B</td></tr></table>
+                    <h2>References</h2><ol class="reflist"><li>Reference boilerplate</li></ol>
+                  </div></div>
+                </body></html>
+            """,
+        )
+
+    reader = SourceReader(transport=httpx.MockTransport(handler), resolver=PUBLIC_RESOLVER)
+    result = reader.read(make_source("https://en.wikipedia.org/wiki/S._Jaishankar"))
+
+    assert "Main menu" not in result.content
+    assert "9 January 1955" not in result.content
+    assert "Contents Early life" not in result.content
+    assert "Reference boilerplate" not in result.content
+    assert "Subrahmanyam Jaishankar is an Indian politician" in result.content
+    assert [block.kind for block in result.blocks] == [
+        "heading",
+        "paragraph",
+        "heading",
+        "paragraph",
+        "list",
+        "list",
+    ]
+    assert result.blocks[0].text == "S. Jaishankar"
+    assert result.blocks[2].text == "Early life and education"
+    assert result.blocks[4].items == ["First biographical point", "Second biographical point"]
+    assert result.blocks[5].items == ["Name | Role", "A | B"]
+
+
 def test_source_reader_blocks_private_redirects() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(302, headers={"location": "http://127.0.0.1/private"})

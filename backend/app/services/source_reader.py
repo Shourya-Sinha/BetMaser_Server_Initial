@@ -3,36 +3,100 @@ from __future__ import annotations
 import ipaddress
 import re
 import socket
-from html.parser import HTMLParser
 from typing import Callable
 from urllib.parse import urljoin, urlparse
 
 import httpx
+from bs4 import BeautifulSoup, Comment, NavigableString, Tag
 
 from app.models.search import Source
-from app.schemas.search import SourceContentRead
+from app.schemas.search import SourceBlockRead, SourceContentRead
 
 
 MAX_REDIRECTS = 5
 MAX_RESPONSE_BYTES = 2_000_000
 MAX_TEXT_CHARACTERS = 60_000
 READABLE_CONTENT_TYPES = {"text/html", "application/xhtml+xml", "text/plain"}
-BLOCKED_HTML_TAGS = {"script", "style", "noscript", "svg", "iframe", "object", "template"}
-BLOCK_TAGS = {
-    "article",
-    "br",
-    "div",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-    "li",
-    "p",
-    "section",
-    "tr",
+BLOCKED_HTML_TAGS = {
+    "script",
+    "style",
+    "noscript",
+    "svg",
+    "iframe",
+    "object",
+    "template",
+    "nav",
+    "header",
+    "footer",
+    "aside",
+    "form",
+    "button",
+    "input",
+    "select",
+    "textarea",
+    "dialog",
+    "menu",
 }
+# These elements are navigation, metadata, or reference furniture rather than
+# the article itself. In particular, Wikipedia infoboxes otherwise dominate the
+# reader with a large unstructured wall of personal and political details.
+BOILERPLATE_SELECTORS = (
+    "#mw-navigation",
+    "#mw-page-base",
+    "#mw-head",
+    "#mw-panel",
+    "#mw-footer",
+    "#catlinks",
+    "#toc",
+    "#mw-toc",
+    "#siteSub",
+    "#contentSub",
+    "#jump-to-nav",
+    "#mw-language-list",
+    ".infobox",
+    ".navbox",
+    ".vertical-navbox",
+    ".sidebar",
+    ".toc",
+    ".mw-toc",
+    ".mw-language-list",
+    ".interlanguage-link",
+    ".mw-wikibase-element",
+    ".mw-wikibase-interface",
+    ".mw-wikibase-itemlink",
+    ".mw-wikibase-sitelink",
+    ".mw-wikibase-tool",
+    ".mw-wikibase-tools",
+    ".mw-editsection",
+    ".reference",
+    ".references",
+    ".reflist",
+    ".refbegin",
+    ".refend",
+    ".mw-references-wrap",
+    ".mw-cite-backlink",
+    ".mw-cite-references",
+    ".catlinks",
+    ".metadata",
+    ".ambox",
+    ".hatnote",
+    ".mw-jump-link",
+    ".noprint",
+    ".mw-empty-elt",
+    ".mw-indicators",
+    ".mw-kartographer-maplink",
+    ".mw-collapsible-toggle",
+    ".printfooter",
+    ".siteNotice",
+    ".centralNotice",
+    ".mw-dismissable-notice",
+    ".mw-message-box",
+    ".mw-warning",
+    ".mw-error",
+    ".mw-success",
+    ".mw-info",
+)
+READABLE_BLOCK_TAGS = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "ul", "ol", "blockquote", "table"]
 
 
 class SourceReadError(Exception):
@@ -43,31 +107,8 @@ class SourceReadError(Exception):
         self.status_code = status_code
 
 
-class _ReadableHTMLParser(HTMLParser):
-    """Extract visible text while discarding executable and embedded content."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.parts: list[str] = []
-        self.suppressed_depth = 0
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        tag = tag.lower()
-        if tag in BLOCKED_HTML_TAGS:
-            self.suppressed_depth += 1
-        if tag in BLOCK_TAGS:
-            self.parts.append("\n")
-
-    def handle_endtag(self, tag: str) -> None:
-        tag = tag.lower()
-        if tag in BLOCKED_HTML_TAGS and self.suppressed_depth:
-            self.suppressed_depth -= 1
-        if tag in BLOCK_TAGS:
-            self.parts.append("\n")
-
-    def handle_data(self, data: str) -> None:
-        if not self.suppressed_depth:
-            self.parts.append(data)
+def _clean_text(value: str) -> str:
+    return re.sub(r"\s+", " ", value).strip()
 
 
 def _normalise_text(value: str) -> str:
@@ -76,14 +117,147 @@ def _normalise_text(value: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
-def _html_to_text(value: str) -> str:
-    parser = _ReadableHTMLParser()
+def _select_article_root(soup: BeautifulSoup) -> Tag:
+    # Wikipedia's parser output is the most reliable article boundary. The
+    # semantic fallbacks keep the reader useful for ordinary news/blog pages.
+    for selector in (
+        "#mw-content-text .mw-parser-output",
+        "#mw-content-text",
+        "#bodyContent .mw-parser-output",
+        "#bodyContent",
+        "article",
+        "main",
+    ):
+        root = soup.select_one(selector)
+        if isinstance(root, Tag):
+            return root
+    return soup.body or soup
+
+
+def _remove_boilerplate(soup: BeautifulSoup) -> None:
+    for element in list(soup.find_all(BLOCKED_HTML_TAGS)):
+        if element.parent is not None:
+            element.decompose()
+    for selector in BOILERPLATE_SELECTORS:
+        for element in soup.select(selector):
+            if element.parent is not None:
+                element.decompose()
+
+
+def _own_text(element: Tag) -> str:
+    """Read a list item without absorbing its nested list into the parent."""
+    parts: list[str] = []
+    for child in element.children:
+        if isinstance(child, Comment):
+            continue
+        if isinstance(child, NavigableString):
+            parts.append(str(child))
+        elif isinstance(child, Tag) and child.name not in {"ul", "ol"}:
+            parts.append(child.get_text(" ", strip=True))
+    return _clean_text(" ".join(parts))
+
+
+def _list_items(list_tag: Tag) -> list[str]:
+    items: list[str] = []
+    for item in list_tag.find_all("li", recursive=False):
+        text = _own_text(item)
+        if text:
+            items.append(text)
+        for nested in item.find_all(["ul", "ol"], recursive=False):
+            items.extend(_list_items(nested))
+    return items
+
+
+def _table_rows(table: Tag) -> list[str]:
+    rows: list[str] = []
+    for row in table.find_all("tr"):
+        if row.find_parent("table") is not table:
+            continue
+        cells = row.find_all(["th", "td"], recursive=False)
+        values = [_clean_text(cell.get_text(" ", strip=True)) for cell in cells]
+        values = [value for value in values if value]
+        if values:
+            rows.append(" | ".join(values))
+    return rows
+
+
+def _extract_blocks(root: Tag) -> list[SourceBlockRead]:
+    blocks: list[SourceBlockRead] = []
+    selected_ids: set[int] = set()
+    for element in root.find_all(READABLE_BLOCK_TAGS):
+        # A list, quote, or table owns its nested semantic elements. Processing
+        # only the outer element prevents duplicated paragraphs and list items.
+        if any(id(parent) in selected_ids for parent in element.parents):
+            continue
+        selected_ids.add(id(element))
+        if re.fullmatch(r"h[1-6]", element.name or ""):
+            text = _clean_text(element.get_text(" ", strip=True))
+            if text:
+                blocks.append(
+                    SourceBlockRead(
+                        kind="heading",
+                        text=text,
+                        level=int(element.name[1]),
+                    )
+                )
+        elif element.name == "p":
+            text = _clean_text(element.get_text(" ", strip=True))
+            if text:
+                blocks.append(SourceBlockRead(kind="paragraph", text=text))
+        elif element.name == "blockquote":
+            text = _clean_text(element.get_text(" ", strip=True))
+            if text:
+                blocks.append(SourceBlockRead(kind="quote", text=text))
+        elif element.name in {"ul", "ol"}:
+            items = _list_items(element)
+            if items:
+                blocks.append(SourceBlockRead(kind="list", items=items))
+        elif element.name == "table":
+            rows = _table_rows(element)
+            if rows:
+                blocks.append(SourceBlockRead(kind="list", items=rows))
+
+    # Do not leave empty section headings after references or other boilerplate
+    # has been removed.
+    pruned: list[SourceBlockRead] = []
+    for index, block in enumerate(blocks):
+        if block.kind == "heading":
+            next_block = blocks[index + 1] if index + 1 < len(blocks) else None
+            if next_block is None or next_block.kind == "heading":
+                continue
+        pruned.append(block)
+    return pruned
+
+
+def _blocks_to_text(blocks: list[SourceBlockRead]) -> str:
+    parts: list[str] = []
+    for block in blocks:
+        if block.kind == "list":
+            parts.append("\n".join(f"- {item}" for item in block.items))
+        elif block.text:
+            parts.append(block.text)
+    return _normalise_text("\n\n".join(parts))
+
+
+def _html_to_readable(value: str) -> tuple[str, list[SourceBlockRead]]:
     try:
-        parser.feed(value)
-        parser.close()
-    except Exception as exc:  # HTMLParser can reject severely malformed input.
+        soup = BeautifulSoup(value, "html.parser")
+        _remove_boilerplate(soup)
+        root = _select_article_root(soup)
+        blocks = _extract_blocks(root)
+        content = _blocks_to_text(blocks)
+        if not content:
+            content = _normalise_text(root.get_text("\n", strip=True))
+        if content and not blocks:
+            blocks = [SourceBlockRead(kind="paragraph", text=content)]
+    except Exception as exc:  # Keep malformed pages behind a safe API error.
         raise SourceReadError("The source page could not be read.", 422) from exc
-    return _normalise_text("".join(parser.parts))
+    return content, blocks
+
+
+def _html_to_text(value: str) -> str:
+    """Backward-compatible plain-text view of the readable HTML extractor."""
+    return _html_to_readable(value)[0]
 
 
 class SourceReader:
@@ -213,10 +387,11 @@ class SourceReader:
             text = body.decode(encoding or "utf-8", errors="replace")
         except (LookupError, TypeError):
             text = body.decode("utf-8", errors="replace")
+        blocks: list[SourceBlockRead] = []
         if content_type == "text/plain":
             content = _normalise_text(text)
         else:
-            content = _html_to_text(text)
+            content, blocks = _html_to_readable(text)
         if len(content) < 20 or not any(character.isalnum() for character in content):
             raise SourceReadError("The page did not contain readable text.", 422)
         truncated = len(content) > MAX_TEXT_CHARACTERS
@@ -227,4 +402,6 @@ class SourceReader:
             domain=source.domain,
             content=content[:MAX_TEXT_CHARACTERS].rstrip(),
             truncated=truncated,
+            # Do not return a second, untruncated copy of a long article.
+            blocks=[] if truncated else blocks,
         )
