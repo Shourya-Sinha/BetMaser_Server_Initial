@@ -30,6 +30,7 @@ class ProviderStatusRead(BaseModel):
     message: str
     checked_at: datetime
     model: str | None = None
+    automatic: bool = False
     installed: bool | None = None
     loaded: bool | None = None
     memory_bytes: int | None = None
