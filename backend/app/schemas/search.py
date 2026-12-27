@@ -78,6 +78,7 @@ class SearchRequest(BaseModel):
     conversation_id: str = Field(min_length=1, max_length=36)
     query: str = Field(min_length=1, max_length=1000)
     limit: int | None = Field(default=None, ge=1, le=20)
+    language: Literal["en", "hi"] | None = None
 
     @field_validator("query")
     @classmethod

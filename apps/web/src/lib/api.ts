@@ -8,6 +8,7 @@ import type {
   SearchProgressEvent,
   SearchStatus,
   SourceContent,
+  SpeechLanguage,
   WebSearch,
 } from "@/lib/types";
 
@@ -38,11 +39,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-async function synthesizeSpeech(text: string, signal?: AbortSignal): Promise<Blob> {
+async function synthesizeSpeech(
+  text: string,
+  signal?: AbortSignal,
+  language?: SpeechLanguage,
+): Promise<Blob> {
   const response = await fetch(`${API_ROOT}/tts/synthesize`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, ...(language ? { language } : {}) }),
     signal,
   });
   if (!response.ok) throw await errorFromResponse(response);
@@ -56,11 +61,17 @@ async function searchStream(
   query: string,
   onProgress: (event: SearchProgressEvent) => void,
   limit?: number,
+  language?: SpeechLanguage,
 ): Promise<WebSearch> {
   const response = await fetch(`${API_ROOT}/search/stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ conversation_id: conversationId, query, ...(limit ? { limit } : {}) }),
+    body: JSON.stringify({
+      conversation_id: conversationId,
+      query,
+      ...(limit ? { limit } : {}),
+      ...(language ? { language } : {}),
+    }),
   });
   if (!response.ok) throw await errorFromResponse(response);
   if (!response.body) throw new Error("The search stream is unavailable.");
@@ -116,7 +127,8 @@ export const api = {
   getSettings: () => request<AppSettings>("/settings"),
   getProviderStatus: () => request<ProviderStatus[]>("/providers/status"),
   checkSearchStatus: () => request<SearchStatus>("/search/status"),
-  checkEdgeTtsHealth: () => request<EdgeTtsHealth>("/tts/health"),
+  checkEdgeTtsHealth: (language?: SpeechLanguage) =>
+    request<EdgeTtsHealth>(language ? `/tts/health?language=${language}` : "/tts/health"),
   synthesizeSpeech,
   updateSettings: (changes: Partial<AppSettings>) =>
     request<AppSettings>("/settings", {
@@ -148,16 +160,27 @@ export const api = {
       method: "POST",
       body: JSON.stringify(message),
     }),
-  searchWeb: (conversationId: string, query: string, limit?: number) =>
+  searchWeb: (
+    conversationId: string,
+    query: string,
+    limit?: number,
+    language?: SpeechLanguage,
+  ) =>
     request<WebSearch>("/search", {
       method: "POST",
-      body: JSON.stringify({ conversation_id: conversationId, query, ...(limit ? { limit } : {}) }),
+      body: JSON.stringify({
+        conversation_id: conversationId,
+        query,
+        ...(limit ? { limit } : {}),
+        ...(language ? { language } : {}),
+      }),
     }),
   searchWebStream: (
     conversationId: string,
     query: string,
     onProgress: (event: SearchProgressEvent) => void,
     limit?: number,
-  ) => searchStream(conversationId, query, onProgress, limit),
+    language?: SpeechLanguage,
+  ) => searchStream(conversationId, query, onProgress, limit, language),
   getSourceContent: (id: number) => request<SourceContent>(`/sources/${id}/content`),
 };

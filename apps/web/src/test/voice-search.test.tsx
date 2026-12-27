@@ -61,6 +61,7 @@ describe("useVoiceSearch", () => {
     act(() => result.current.toggle());
     const recognition = MockRecognition.instances[0];
     expect(recognition.interimResults).toBe(true);
+    expect(recognition.lang).toBe("en-IN");
     expect(result.current.listening).toBe(true);
 
     act(() => recognition.emit("what is", false));
@@ -71,6 +72,25 @@ describe("useVoiceSearch", () => {
     expect(onQueryChange).toHaveBeenLastCalledWith("retrieval augmented generation");
     expect(onSearch).toHaveBeenCalledWith("retrieval augmented generation");
     expect(result.current.listening).toBe(false);
+  });
+
+  it("uses Hindi recognition and stops when the language changes", async () => {
+    Object.defineProperty(window, "SpeechRecognition", { configurable: true, value: MockRecognition });
+    const { result, rerender } = renderHook(
+      ({ language }: { language: "en" | "hi" }) =>
+        useVoiceSearch({ onQueryChange: vi.fn(), onSearch: vi.fn(), language }),
+      { initialProps: { language: "hi" as "en" | "hi" } },
+    );
+
+    await waitFor(() => expect(result.current.supported).toBe(true));
+    act(() => result.current.toggle());
+    expect(MockRecognition.instances[0].lang).toBe("hi-IN");
+
+    rerender({ language: "en" });
+    expect(result.current.listening).toBe(false);
+    act(() => result.current.toggle());
+    expect(MockRecognition.instances).toHaveLength(2);
+    expect(MockRecognition.instances[1].lang).toBe("en-IN");
   });
 
   it("explains microphone permission failures", async () => {

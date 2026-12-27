@@ -140,7 +140,7 @@ def _search_events(
             query=payload.query,
             limit=payload.limit or workspace_settings.search_result_limit,
             region=workspace_settings.region,
-            language=workspace_settings.language,
+            language=payload.language or workspace_settings.language,
         )
     except SearchProviderError as exc:
         raise HTTPException(

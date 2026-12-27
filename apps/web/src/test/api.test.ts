@@ -47,11 +47,11 @@ describe("API client", () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({ status: "ok", available: true, voice: "en-IN-SoniaNeural" }),
+      json: async () => ({ status: "ok", available: true, voice: "en-GB-SoniaNeural" }),
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(api.checkEdgeTtsHealth()).resolves.toEqual({ status: "ok", available: true, voice: "en-IN-SoniaNeural" });
+    await expect(api.checkEdgeTtsHealth()).resolves.toEqual({ status: "ok", available: true, voice: "en-GB-SoniaNeural" });
     expect(fetchMock).toHaveBeenCalledWith("/api/tts/health", expect.objectContaining({ headers: {} }));
   });
 
@@ -65,6 +65,30 @@ describe("API client", () => {
       "/api/tts/synthesize",
       expect.objectContaining({ method: "POST", body: JSON.stringify({ text: "Hello" }) }),
     );
+  });
+
+  it("requests Hindi answer audio with the explicit language", async () => {
+    const audio = new Blob(["hindi"], { type: "audio/mpeg" });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, blob: async () => audio });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api.synthesizeSpeech("नमस्ते", undefined, "hi")).resolves.toBe(audio);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/tts/synthesize",
+      expect.objectContaining({ body: JSON.stringify({ text: "नमस्ते", language: "hi" }) }),
+    );
+  });
+
+  it("checks the selected Hindi voice without substituting English", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ status: "ok", available: true, voice: "hi-IN-SwaraNeural" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.checkEdgeTtsHealth("hi");
+    expect(fetchMock).toHaveBeenCalledWith("/api/tts/health?language=hi", expect.anything());
   });
 
   it("posts a web search with its conversation context", async () => {
@@ -81,6 +105,23 @@ describe("API client", () => {
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({ conversation_id: "conversation-1", query: "Iron Man", limit: 5 }),
+      }),
+    );
+  });
+
+  it("sends the selected language with a web search", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ id: 1, query: "नमस्ते", sources: [] }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.searchWeb("conversation-1", "नमस्ते", 5, "hi");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/search",
+      expect.objectContaining({
+        body: JSON.stringify({ conversation_id: "conversation-1", query: "नमस्ते", limit: 5, language: "hi" }),
       }),
     );
   });
@@ -127,7 +168,7 @@ describe("API client", () => {
     vi.stubGlobal("fetch", fetchMock);
     const received: SearchProgressEvent[] = [];
 
-    const result = await api.searchWebStream("conversation-1", "Iron Man", (event) => received.push(event));
+    const result = await api.searchWebStream("conversation-1", "Iron Man", (event) => received.push(event), undefined, "hi");
 
     expect(received.map((event) => event.stage)).toEqual([
       "search_started",
@@ -138,7 +179,10 @@ describe("API client", () => {
     expect(result).toEqual(search);
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/search/stream",
-      expect.objectContaining({ method: "POST" }),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ conversation_id: "conversation-1", query: "Iron Man", language: "hi" }),
+      }),
     );
   });
 

@@ -2,6 +2,7 @@
 
 import { Mic, Square } from "lucide-react";
 import type { VoiceSearchState } from "@/hooks/use-voice-search";
+import type { SpeechLanguage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function VoiceSearchButton({
@@ -9,16 +10,25 @@ export function VoiceSearchButton({
   busy = false,
   showLabel = false,
   className,
+  language = "en",
 }: {
   voice: VoiceSearchState;
   busy?: boolean;
   showLabel?: boolean;
   className?: string;
+  language?: SpeechLanguage;
 }) {
-  const label = voice.listening ? "Stop voice search" : "Start voice search";
+  const languageName = language === "hi" ? "Hindi" : "English";
+  const label = voice.listening
+    ? language === "hi"
+      ? "Stop Hindi voice search"
+      : "Stop voice search"
+    : language === "hi"
+      ? "Start voice search in Hindi"
+      : "Start voice search";
   const unavailableMessage = !voice.supported
     ? "Voice search is not supported in this browser. Type your question instead."
-    : voice.error ?? (voice.listening ? "Listening; your question will search automatically." : "Search using your laptop microphone");
+    : voice.error ?? (voice.listening ? "Listening; your question will search automatically." : `Search using your ${languageName} microphone`);
 
   return (
     <button
@@ -37,7 +47,11 @@ export function VoiceSearchButton({
       )}
     >
       {voice.listening ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-4 w-4" />}
-      {showLabel && <span>{voice.listening ? "Listening…" : "Voice search"}</span>}
+      {showLabel && (
+        <span>
+          {voice.listening ? "Listening…" : "Voice search"} · {language === "hi" ? "हिन्दी" : "EN"}
+        </span>
+      )}
     </button>
   );
 }

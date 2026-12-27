@@ -1,27 +1,43 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CheckCircle2, CircleAlert, Loader2, RefreshCw, Volume2 } from "lucide-react";
 import { api } from "@/lib/api";
-import type { EdgeTtsHealth } from "@/lib/types";
+import type { EdgeTtsHealth, SpeechLanguage } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { SearchLanguageSelect } from "@/components/search-language-select";
 
 export function EdgeTtsStatusCheck({ compact = false }: { compact?: boolean }) {
   const [health, setHealth] = useState<EdgeTtsHealth | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [language, setLanguage] = useState<SpeechLanguage>("en");
+  const checkRequestRef = useRef(0);
 
   async function check() {
+    const requestId = ++checkRequestRef.current;
+    const requestedLanguage = language;
     setChecking(true);
     setError(null);
     try {
-      setHealth(await api.checkEdgeTtsHealth());
+      const result = await api.checkEdgeTtsHealth(requestedLanguage);
+      if (checkRequestRef.current === requestId) setHealth(result);
     } catch (cause) {
+      if (checkRequestRef.current !== requestId) return;
       setHealth(null);
       setError(cause instanceof Error ? cause.message : "The Edge TTS check could not be completed.");
     } finally {
-      setChecking(false);
+      if (checkRequestRef.current === requestId) setChecking(false);
     }
+  }
+
+  function changeLanguage(next: SpeechLanguage) {
+    // Ignore a slower response for the previously selected voice.
+    checkRequestRef.current += 1;
+    setLanguage(next);
+    setChecking(false);
+    setHealth(null);
+    setError(null);
   }
 
   return (
@@ -30,6 +46,12 @@ export function EdgeTtsStatusCheck({ compact = false }: { compact?: boolean }) {
         <div className="flex items-center gap-2 text-xs font-medium text-ink">
           <Volume2 className="h-4 w-4 text-muted" /> Edge TTS voice
         </div>
+        <SearchLanguageSelect
+          label="Edge TTS language"
+          title="Edge TTS voice language"
+          value={language}
+          onChange={changeLanguage}
+        />
         <button
           type="button"
           aria-label="Check Edge TTS health"
@@ -41,7 +63,11 @@ export function EdgeTtsStatusCheck({ compact = false }: { compact?: boolean }) {
           {checking ? "Checking…" : "Check Edge TTS"}
         </button>
       </div>
-      {checking && <p role="status" className="mt-3 text-xs text-muted">Checking the Sonia neural voice catalog…</p>}
+      {checking && (
+        <p role="status" className="mt-3 text-xs text-muted">
+          Checking the {language === "hi" ? "Hindi Swara" : "English Sonia"} neural voice catalog…
+        </p>
+      )}
       {error && <p role="alert" className="mt-3 text-xs text-red-500">{error}</p>}
       {health && !checking && (
         <p aria-live="polite" className="mt-3 flex items-start gap-1.5 text-xs leading-5 text-emerald-500">
